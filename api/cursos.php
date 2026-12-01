@@ -87,13 +87,18 @@ switch ($metodo) {
             echo json_encode(["error" => "el titulo y el precio son obligatorios", "codigo" => 400]);
             exit;
         }
-        $stmt = $db->prepare("INSERT INTO cursos (titulo, descripcion, categoria, precio, imagen, instructor_id) VALUES (:titulo, :desc, :cat, :precio, :img, 1)");
+        
+        //bro corregi esto para que guarde el id que es, porque solo guardaba el id 1
+        $instructor_id = $_SESSION['usuario_id']; 
+
+        $stmt = $db->prepare("INSERT INTO cursos (titulo, descripcion, categoria, precio, imagen, instructor_id) VALUES (:titulo, :desc, :cat, :precio, :img, :instructor_id)");
         $stmt->execute([
             ':titulo' => $data['titulo'],
             ':desc' => $data['descripcion'] ?? 'sin descripcion',
             ':cat' => $data['categoria'] ?? 'General',
             ':precio' => $data['precio'],
-            ':img' => $data['imagen'] ?? 'https://via.placeholder.com/300'
+            ':img' => $data['imagen'] ?? 'https://via.placeholder.com/300',
+            ':instructor_id' => $instructor_id 
         ]);
         http_response_code(201); 
         echo json_encode(["mensaje" => "curso creado exitosamente", "id" => $db->lastInsertId()]);

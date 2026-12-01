@@ -34,8 +34,8 @@ if (empty($data['curso_id']) || empty($data['monto'])) {
 }
 
 //configuaciones de paypal sandbox
-$clientID = "AbOz1rxRTT7nQMMccbS3UgWAccGFXizLWTb4xNBlpFYLCgZyqAVwFvaxnOPaZc47pIoV4B1YiHqFaYse"; 
-$secret = "EOuYlwPqxAP1QA3TzoP8FQCLpt9m6OEqkn79Mwe9rKSXe_bso7_5HHclkoVSOITCu71_gMVTv1-Y4QQA";
+$clientID = ""; 
+$secret = "";
 $url_api = "https://api-m.sandbox.paypal.com";
 
 //Token de acceso al paypal 

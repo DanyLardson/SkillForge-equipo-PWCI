@@ -6,11 +6,25 @@ $id = isset($_GET['id']) ? (int)$_GET['id'] : 0;
 $modelo = new Curso();
 $cursoActual = $modelo->obtenerPorId($id);
 
+//validar si el usuario ya compro el curso
+$yaInscrito = false;
+if (isset($_SESSION['usuario_id'])) {
+    require_once 'config/Database.php';
+    $database = new Database();
+    $db = $database->connect();
+    
+    $check = $db->prepare("SELECT id FROM inscripciones WHERE usuario_id = :u AND curso_id = :c");
+    $check->execute([':u' => $_SESSION['usuario_id'], ':c' => $id]);
+    if ($check->fetch()) {
+        $yaInscrito = true;
+    }
+}
+
 if (!$cursoActual) {
     die("El curso solicitado no existe o no está disponible.");
 }
 
-// Guardar comentario si se envía el formulario
+//guardar comentario si se envia el formulario
 if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_SESSION['usuario_id'])) {
     $comentario = $_POST['comentario'] ?? '';
     $calificacion = $_POST['calificacion'] ?? 5;
@@ -67,14 +81,14 @@ $usuarioLogueado = isset($_SESSION['usuario_id']);
                 <h4 class="fw-bold mb-3">Descripcion del curso</h4>
                 <p class="text-muted"><?php echo htmlspecialchars($cursoActual['descripcion']); ?></p>
 
-                <!-- SECCIÓN DE COMENTARIOS REALES -->
+                <!-- la seccion de comentarios -->
                 <h4 class="fw-bold mt-5 mb-3">Comentarios de los estudiantes</h4>
                 
                 <?php if (isset($_GET['success'])): ?>
                     <div class="alert alert-success">¡Comentario guardado exitosamente!</div>
                 <?php endif; ?>
 
-                <!-- Formulario para comentar -->
+                <!-- formulario para comentar -->
                 <?php if ($usuarioLogueado): ?>
                     <div class="card mb-4 border-0 shadow-sm bg-light">
                         <div class="card-body">
@@ -101,7 +115,7 @@ $usuarioLogueado = isset($_SESSION['usuario_id']);
                     <p class="text-muted small"><a href="login.php">Inicia sesión</a> para dejar un comentario.</p>
                 <?php endif; ?>
 
-                <!-- Lista de comentarios -->
+                <!--lista de comentarios -->
                 <?php if (empty($comentarios)): ?>
                     <p class="text-muted">Aún no hay comentarios. ¡Sé el primero en opinar!</p>
                 <?php else: ?>
@@ -126,15 +140,24 @@ $usuarioLogueado = isset($_SESSION['usuario_id']);
                 <?php endif; ?>
             </div>
 
-            <!-- SIDEBAR DE COMPRA -->
+            <!-- sidebar de compra -->
             <div class="col-lg-4">
                 <div class="card shadow border-0 sticky-top" style="top: 20px;">
                     <div class="card-body p-4">
                         <h2 class="fw-bold mb-3" style="color: #16a085;">$<?php echo number_format($cursoActual['precio'], 2); ?></h2>
                         
-                        <button id="btnComprar" class="btn text-white w-100 py-2 fw-bold mb-2" style="background-color: #e67e22;" onclick="comprarCurso()">
-                            <i class="fa-brands fa-paypal me-2"></i> Comprar con PayPal
-                        </button>
+                        <?php if ($yaInscrito): ?>
+                            <button class="btn btn-success w-100 py-2 fw-bold mb-2" disabled>
+                                <i class="fa-solid fa-check-circle me-2"></i> Ya estás inscrito
+                            </button>
+                            <a href="kardex.php" class="btn btn-outline-primary w-100 py-2 fw-bold">
+                                <i class="fa-solid fa-book me-2"></i> Ir a mi Kardex
+                            </a>
+                        <?php else: ?>
+                            <button id="btnComprar" class="btn text-white w-100 py-2 fw-bold mb-2" style="background-color: #e67e22;" onclick="comprarCurso()">
+                                <i class="fa-brands fa-paypal me-2"></i> Comprar con PayPal
+                            </button>
+                        <?php endif; ?>
 
                         <hr>
                         <h6 class="fw-bold mb-3">Instructor:</h6>
@@ -159,40 +182,60 @@ $usuarioLogueado = isset($_SESSION['usuario_id']);
     <script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.2/dist/js/bootstrap.bundle.min.js"></script>
     <script>
     function comprarCurso() {
-        const btn = document.getElementById('btnComprar');
-        const cursoId = <?php echo $id; ?>;
-        const monto = <?php echo $cursoActual['precio']; ?>;
+    const btn = document.getElementById('btnComprar');
+    const params = new URLSearchParams(window.location.search);
+    const cursoId = params.get('id');
+    const monto = <?php echo $cursoActual['precio']; ?>; //precio real del curso
 
-        btn.innerHTML = '<i class="fa-solid fa-spinner fa-spin me-2"></i> Procesando...';
-        btn.disabled = true;
+    if (!cursoId) {
+        alert("Error: No se identificó el curso.");
+        return;
+    }
 
-        fetch('api/paypal.php', {
-            method: 'POST',
-            headers: { 'Content-Type': 'application/json' },
-            body: JSON.stringify({ curso_id: cursoId, monto: monto })
-        })
-        .then(res => res.json().then(data => ({ status: res.status, body: data })))
-        .then(res => {
-            if (res.status === 201 && res.body.status === "CREATED") {
+    btn.innerHTML = '<i class="fa-solid fa-spinner fa-spin me-2"></i> Conectando con PayPal...';
+    btn.disabled = true;
+
+    //llamamos a la api de paypal para crear la orden 
+    fetch('api/paypal.php', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ curso_id: cursoId, monto: monto })
+    })
+    .then(res => res.json().then(data => ({ status: res.status, body: data })))
+    .then(res => {
+        if (res.status === 201 && res.body.status === "CREATED") {
+            
+            //si paypal da el link redirigimos al usuario a pagar 
+            if (res.body.link_pago) {
+                
+                //guardamos el curso en la bd, para que quede registrado aunque el pago se haga alla 
                 let formData = new FormData();
                 formData.append('curso_id', cursoId);
                 formData.append('monto', monto);
 
-                return fetch('controladores/CursoController.php?accion=comprar', {
+                fetch('api/inscripciones.php', {
                     method: 'POST',
                     body: formData
+                }).then(() => {
+                    //despues de guardar lo mandamos a la ventana del paypal
+                    window.location.href = res.body.link_pago;
                 });
+
             } else {
-                throw new Error(res.body.error || 'Error en PayPal');
+                alert("Error: PayPal no devolvió el link de pago.");
+                btn.innerHTML = '<i class="fa-brands fa-paypal me-2"></i> Comprar con PayPal';
+                btn.disabled = false;
             }
-        })
-        .then(() => { window.location.href = 'kardex.php?compra=exitosa'; })
-        .catch(err => {
-            alert('❌ ' + err.message);
-            btn.innerHTML = '<i class="fa-brands fa-paypal me-2"></i> Comprar con PayPal';
-            btn.disabled = false;
-        });
-    }
+        } else {
+            throw new Error(res.body.error || 'Error creando la orden de PayPal');
+        }
+    })
+    .catch(err => {
+        alert('❌ ' + err.message);
+        btn.innerHTML = '<i class="fa-brands fa-paypal me-2"></i> Comprar con PayPal';
+        btn.disabled = false;
+    });
+}
     </script>
 </body>
 </html>

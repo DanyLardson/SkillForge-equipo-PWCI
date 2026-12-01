@@ -144,5 +144,44 @@ class Curso {
         $stmt = $this->db->prepare("DELETE FROM categorias WHERE id = :id");
         return $stmt->execute([':id' => $id]);
     }
+
+    //obtener mnsajes entre 2 usuarios
+    public function obtenerMensajes($usuario_id, $contacto_id) {
+        $query = "SELECT * FROM mensajes 
+                  WHERE (emisor_id = :usuario_id AND receptor_id = :contacto_id) 
+                     OR (emisor_id = :contacto_id AND receptor_id = :usuario_id) 
+                  ORDER BY fecha_envio ASC";
+        $stmt = $this->db->prepare($query);
+        $stmt->execute([':usuario_id' => $usuario_id, ':contacto_id' => $contacto_id]);
+        return $stmt->fetchAll(PDO::FETCH_ASSOC);
+    }
+
+    //enviar nuevo mensaje
+    public function enviarMensaje($emisor_id, $receptor_id, $mensaje) {
+        $stmt = $this->db->prepare("INSERT INTO mensajes (emisor_id, receptor_id, mensaje) VALUES (:emisor_id, :receptor_id, :mensaje)");
+        return $stmt->execute([':emisor_id' => $emisor_id, ':receptor_id' => $receptor_id, ':mensaje' => $mensaje]);
+    }
+
+     public function obtenerContactos($usuario_id) {
+        //busca los usuarios con los que tengas mensajes o que te hayan enviado
+        //tambien te pone a tus instructores de los cursos que te has inscrito
+        $query = "SELECT DISTINCT u.id, u.nombre, u.email, u.rol
+                  FROM usuarios u
+                  WHERE u.id != :usuario_id AND u.activo = 1 AND (
+                      u.id IN (SELECT receptor_id FROM mensajes WHERE emisor_id = :usuario_id)
+                      OR 
+                      u.id IN (SELECT emisor_id FROM mensajes WHERE receptor_id = :usuario_id)
+                      OR
+                      u.id IN (
+                          SELECT c.instructor_id 
+                          FROM cursos c 
+                          INNER JOIN inscripciones i ON c.id = i.curso_id 
+                          WHERE i.usuario_id = :usuario_id
+                      )
+                  )";
+        $stmt = $this->db->prepare($query);
+        $stmt->execute([':usuario_id' => $usuario_id]);
+        return $stmt->fetchAll(PDO::FETCH_ASSOC);
+    }
 }
 ?>

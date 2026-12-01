@@ -1,99 +1,43 @@
 <?php
-//ahora los chats
-$usuarioActual = [
-    "id" => 1,
-    "nombre" => "María González",
-    "avatar" => "https://static.vecteezy.com/system/resources/previews/036/280/651/original/default-avatar-profile-icon-social-media-user-image-gray-avatar-icon-blank-profile-silhouette-illustration-vector.jpg",
-    "rol" => "estudiante"
-];
+session_start();
+require_once 'core/Auth.php';
+Auth::check(); 
+require_once 'modelos/Curso.php';
 
+$modelo = new Curso();
+$usuario_id = $_SESSION['usuario_id'];
 
-$conversaciones = [
-    [
-        "id" => 1,
-        "nombre" => "Daniel Montelongo",
-        "avatar" => "https://static.vecteezy.com/system/resources/previews/036/280/651/original/default-avatar-profile-icon-social-media-user-image-gray-avatar-icon-blank-profile-silhouette-illustration-vector.jpg",
-        "rol" => "Instructor",
-        "curso" => "PHP y MySQL desde Cero",
-        "ultimoMensaje" => "oye por donde me estas mandando el mensaje?.",
-        "fecha" => "10:30 AM",
-        "noLeidos" => 2,
-        "activo" => true
-    ],
-    [
-        "id" => 2,
-        "nombre" => "Ana López",
-        "avatar" => "https://static.vecteezy.com/system/resources/previews/036/280/651/original/default-avatar-profile-icon-social-media-user-image-gray-avatar-icon-blank-profile-silhouette-illustration-vector.jpg",
-        "rol" => "Instructor",
-        "curso" => "Marketing Digital Avanzado",
-        "ultimoMensaje" => "Hola, te gusta el jazz?.",
-        "fecha" => "Ayer",
-        "noLeidos" => 0,
-        "activo" => false
-    ],
-    [
-        "id" => 3,
-        "nombre" => "Sofía Martínez",
-        "avatar" => "https://static.vecteezy.com/system/resources/previews/036/280/651/original/default-avatar-profile-icon-social-media-user-image-gray-avatar-icon-blank-profile-silhouette-illustration-vector.jpg",
-        "rol" => "Instructor",
-        "curso" => "Introducción a UX/UI",
-        "ultimoMensaje" => "Revisa el PDF que te compartí.",
-        "fecha" => "Hace 2 días",
-        "noLeidos" => 1,
-        "activo" => false
-    ],
-    [
-        "id" => 4,
-        "nombre" => "Roberto Díaz",
-        "avatar" => "https://static.vecteezy.com/system/resources/previews/036/280/651/original/default-avatar-profile-icon-social-media-user-image-gray-avatar-icon-blank-profile-silhouette-illustration-vector.jpg",
-        "rol" => "Instructor",
-        "curso" => "Python para Data Science",
-        "ultimoMensaje" => "MARIA cambiate a linux.",
-        "fecha" => "Hace 3 días",
-        "noLeidos" => 0,
-        "activo" => false
-    ]
-];
+//obtiene los contactos validos (solo deja a los instructores o personas con las que ya chateas, al final del dia solo es para cursos)
+$instructores = $modelo->obtenerContactos($usuario_id);
 
+//selecciona el primero por default
+$contacto_id = isset($_GET['contacto']) ? (int)$_GET['contacto'] : ($instructores[0]['id'] ?? null);
 
-$mensajes = [
-    [
-        "emisor" => "otro",
-        "texto" => "¡Hola María! Vi que te inscribiste a mi curso de PHP. ¿Cómo vas?",
-        "fecha" => "10:15 AM"
-    ],
-    [
-        "emisor" => "yo",
-        "texto" => "¡Hola profe! Muy bien, ya terminé el nivel 1 y 2. Tengo una duda con la conexión a MySQL.",
-        "fecha" => "10:20 AM"
-    ],
-    [
-        "emisor" => "otro",
-        "texto" => "¡Qué bueno! Claro, dime tu duda y te ayudo.",
-        "fecha" => "10:25 AM"
-    ],
-    [
-        "emisor" => "yo",
-        "texto" => "bueno recuerda que nos dijo que subieramos la carpeta en la que hicimos el sql?, bueno creo que subi la carpeta con todos los componentes de sql y mi compu ya no se mueve, que hago.",
-        "fecha" => "10:28 AM"
-    ],
-    [
-        "emisor" => "otro",
-        "texto" => "???.",
-        "fecha" => "10:30 AM"
-    ],
-    [
-        "emisor" => "otro",
-        "texto" => "oye por donde me estas mandando el mensaje?.",
-        "fecha" => "10:30 AM"
-    ]
-];
+$contactoActual = null;
+foreach ($instructores as $inst) {
+    if ($inst['id'] == $contacto_id) {
+        $contactoActual = $inst;
+        break;
+    }
+}
+
+//enviar mensaje
+if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['mensaje']) && $contacto_id && $contacto_id != $usuario_id) {
+    $mensaje = trim($_POST['mensaje']);
+    if (!empty($mensaje)) {
+        $modelo->enviarMensaje($usuario_id, $contacto_id, $mensaje);
+        header("Location: chat.php?contacto=" . $contacto_id);
+        exit;
+    }
+}
+
+$mensajes = $contacto_id ? $modelo->obtenerMensajes($usuario_id, $contacto_id) : [];
+$usuarioActual = ["nombre" => $_SESSION['usuario_nombre']];
 ?>
 <!DOCTYPE html>
 <html lang="es">
 <head>
     <meta charset="UTF-8">
-    <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <title>Mensajes | SkillForge</title>
     <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.2/dist/css/bootstrap.min.css" rel="stylesheet">
     <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.2/css/all.min.css">
@@ -102,154 +46,94 @@ $mensajes = [
 </head>
 <body>
 
-
     <nav class="navbar navbar-expand-lg navbar-dark shadow-sm" style="background-color: #2c3e50;">
         <div class="container-fluid px-4">
-            <a class="navbar-brand fw-bold text-white" href="index.php">
-                <i class="fa-solid fa-graduation-cap me-1" style="color: #e67e22;"></i>SkillForge
-            </a>
-            <button class="navbar-toggler" type="button" data-bs-toggle="collapse" data-bs-target="#navbarNav">
-                <span class="navbar-toggler-icon"></span>
-            </button>
-            <div class="collapse navbar-collapse" id="navbarNav">
-                <div class="d-flex align-items-center ms-auto">
-                    <a href="kardex.php" class="text-white me-3 text-decoration-none">
-                        <i class="fa-solid fa-arrow-left me-1"></i> Volver al Kardex
-                    </a>
-                    <div class="dropdown">
-                        <a href="#" class="d-flex align-items-center text-white text-decoration-none dropdown-toggle" data-bs-toggle="dropdown">
-                            <img src="<?php echo $usuarioActual['avatar']; ?>" class="rounded-circle me-2" width="35" height="35" alt="Avatar">
-                            <span><?php echo explode(' ', $usuarioActual['nombre'])[0]; ?></span>
-                        </a>
-                        <ul class="dropdown-menu dropdown-menu-end">
-                            <li><a class="dropdown-item" href="kardex.php">Mi Kardex</a></li>
-                            <li><a class="dropdown-item" href="#">Editar Perfil</a></li>
-                            <li><hr class="dropdown-divider"></li>
-                            <li><a class="dropdown-item" href="index.php">Cerrar Sesion</a></li>
-                        </ul>
-                    </div>
-                </div>
-            </div>
+            <a class="navbar-brand fw-bold text-white" href="index.php">SkillForge</a>
+            <a href="kardex.php" class="text-white text-decoration-none"><i class="fa-solid fa-arrow-left me-1"></i> Volver al Kardex</a>
         </div>
     </nav>
 
     <div class="container-fluid my-4">
-        <div class="row g-0 chat-container">
+        <div class="row g-0 chat-container shadow bg-white" style="border-radius: 10px; overflow: hidden;">
             
-
-            <div class="col-lg-4 col-md-5 chat-sidebar">
-                <div class="chat-sidebar-header">
-                    <h5 class="fw-bold mb-0">
-                        Mensajes
-                    </h5>
-                    <span class="badge bg-danger">3</span>
+            <!-- parte izquierda -->
+            <div class="col-lg-4 col-md-5 border-end chat-sidebar">
+                <div class="p-3 bg-light border-bottom">
+                    <h5 class="fw-bold mb-0">Mensajes</h5>
                 </div>
                 
-                <div class="chat-search">
-                    <div class="input-group input-group-sm">
-                        <span class="input-group-text bg-white border-end-0">
-                            <i class="fa-solid fa-magnifying-glass text-muted"></i>
-                        </span>
-                        <input type="text" class="form-control border-start-0" placeholder="Buscar conversación...">
-                    </div>
-                </div>
-
-                <div class="chat-list">
-                    <?php foreach ($conversaciones as $conv): ?>
-                        <a href="#" class="chat-item <?php echo $conv['activo'] ? 'chat-item-active' : ''; ?>">
-                            <div class="position-relative">
-                                <img src="<?php echo $conv['avatar']; ?>" class="rounded-circle chat-avatar" alt="Avatar">
-                                <?php if ($conv['noLeidos'] > 0): ?>
-                                    <span class="badge bg-danger chat-badge"><?php echo $conv['noLeidos']; ?></span>
-                                <?php endif; ?>
-                            </div>
-                            <div class="chat-info flex-grow-1">
-                                <div class="d-flex justify-content-between">
-                                    <strong class="chat-nombre"><?php echo htmlspecialchars($conv['nombre']); ?></strong>
-                                    <small class="text-muted"><?php echo $conv['fecha']; ?></small>
+                <div class="list-group list-group-flush">
+                    <?php if (empty($instructores)): ?>
+                        <div class="p-4 text-center text-muted">
+                            <i class="fa-solid fa-comment-slash fs-2 mb-2"></i>
+                            <p class="small">No tienes conversaciones ni cursos inscritos para chatear.</p>
+                        </div>
+                    <?php else: ?>
+                        <?php foreach ($instructores as $inst): ?>
+                            <a href="chat.php?contacto=<?php echo $inst['id']; ?>" 
+                               class="list-group-item list-group-item-action border-0 py-3 <?php echo ($contacto_id == $inst['id']) ? 'bg-light border-start border-4 border-success' : ''; ?>">
+                                <div class="d-flex align-items-center">
+                                    <i class="fa-solid fa-circle-user fs-2 me-3 text-secondary"></i>
+                                    <div>
+                                        <strong class="d-block text-dark"><?php echo htmlspecialchars($inst['nombre']); ?></strong>
+                                        <small class="text-muted"><i class="fa-solid fa-user-tie me-1"></i><?php echo ucfirst($inst['rol']); ?></small>
+                                    </div>
                                 </div>
-                                <small class="text-muted d-block chat-rol">
-                                    <i class="fa-solid fa-user-tie me-1"></i><?php echo $conv['rol']; ?>
-                                </small>
-                                <small class="text-muted d-block chat-curso">
-                                    <i class="fa-solid fa-book me-1"></i><?php echo htmlspecialchars($conv['curso']); ?>
-                                </small>
-                                <small class="text-truncate d-block chat-ultimo">
-                                    <?php echo htmlspecialchars($conv['ultimoMensaje']); ?>
-                                </small>
-                            </div>
-                        </a>
-                    <?php endforeach; ?>
+                            </a>
+                        <?php endforeach; ?>
+                    <?php endif; ?>
                 </div>
             </div>
 
-
+            <!-- parte derecha -->
             <div class="col-lg-8 col-md-7 chat-main">
-                
-
-                <div class="chat-header">
-                    <div class="d-flex align-items-center">
-                        <img src="https://static.vecteezy.com/system/resources/previews/036/280/651/original/default-avatar-profile-icon-social-media-user-image-gray-avatar-icon-blank-profile-silhouette-illustration-vector.jpg" class="rounded-circle me-3" width="45" height="45" alt="Avatar">
+                <?php if ($contactoActual): ?>
+                    <div class="p-3 border-bottom d-flex align-items-center bg-white">
+                        <i class="fa-solid fa-circle-user fs-2 me-3 text-secondary"></i>
                         <div>
-                            <strong class="d-block">Daniel Montelongo</strong>
-                            <small class="text-muted">
-                                <i class="fa-solid fa-user-tie me-1"></i>Instructor
-                                <span class="mx-2">|</span>
-                                <i class="fa-solid fa-book me-1"></i>PHP y MySQL desde Cero
-                            </small>
+                            <strong class="d-block text-dark"><?php echo htmlspecialchars($contactoActual['nombre']); ?></strong>
+                            <small class="text-muted"><?php echo htmlspecialchars($contactoActual['email']); ?></small>
                         </div>
                     </div>
-                    <div>
-                        <button class="btn btn-sm btn-outline-secondary me-1" title="Ver perfil">
-                            <i class="fa-solid fa-user"></i>
-                        </button>
-                        <button class="btn btn-sm btn-outline-secondary" title="Más opciones">
-                            <i class="fa-solid fa-ellipsis-vertical"></i>
-                        </button>
+
+                    <div class="chat-body p-4 bg-light">
+                        <?php if (empty($mensajes)): ?>
+                            <p class="text-center text-muted mt-5">Aún no hay mensajes. ¡Rompe el hielo!</p>
+                        <?php else: ?>
+                            <?php foreach ($mensajes as $msg): ?>
+                                <?php $esMio = ($msg['emisor_id'] == $usuario_id); ?>
+                                <div class="d-flex mb-3 <?php echo $esMio ? 'justify-content-end' : 'justify-content-start'; ?>">
+                                    <div class="card border-0 shadow-sm" style="max-width: 75%; background-color: <?php echo $esMio ? '#16a085' : '#ffffff'; ?>; color: <?php echo $esMio ? 'white' : 'black'; ?>;">
+                                        <div class="card-body py-2 px-3">
+                                            <p class="mb-1"><?php echo htmlspecialchars($msg['mensaje']); ?></p>
+                                            <small class="d-block text-end" style="font-size: 0.7rem; opacity: 0.8;">
+                                                <?php echo date('H:i', strtotime($msg['fecha_envio'])); ?>
+                                            </small>
+                                        </div>
+                                    </div>
+                                </div>
+                            <?php endforeach; ?>
+                        <?php endif; ?>
                     </div>
-                </div>
 
+                    <div class="p-3 bg-white border-top">
+                        <form method="POST" class="d-flex align-items-center">
+                            <input type="text" name="mensaje" class="form-control me-2" placeholder="Escribe un mensaje..." required autocomplete="off">
+                            <button type="submit" class="btn text-white" style="background-color: #e67e22;"><i class="fa-solid fa-paper-plane"></i></button>
+                        </form>
+                    </div>
 
-                <div class="chat-body">
-                    <?php foreach ($mensajes as $msg): ?>
-                        <div class="mensaje <?php echo $msg['emisor'] === 'yo' ? 'mensaje-yo' : 'mensaje-otro'; ?>">
-                            <?php if ($msg['emisor'] === 'otro'): ?>
-                                <img src="https://static.vecteezy.com/system/resources/previews/036/280/651/original/default-avatar-profile-icon-social-media-user-image-gray-avatar-icon-blank-profile-silhouette-illustration-vector.jpg" class="rounded-circle mensaje-avatar" alt="Avatar">
-                            <?php endif; ?>
-                            <div class="mensaje-burbuja">
-                                <p class="mb-1"><?php echo htmlspecialchars($msg['texto']); ?></p>
-                                <small class="mensaje-fecha"><?php echo $msg['fecha']; ?></small>
-                            </div>
-                        </div>
-                    <?php endforeach; ?>
-                </div>
-
-
-                <div class="chat-footer">
-                    <form class="d-flex align-items-center">
-                        <button type="button" class="btn btn-sm btn-outline-secondary me-2" title="Adjuntar archivo">
-                            <i class="fa-solid fa-paperclip"></i>
-                        </button>
-                        <input type="text" class="form-control me-2" placeholder="Escribe un mensaje..." required>
-                        <button type="submit" class="btn text-white" style="background-color: #e67e22;">
-                            <i class="fa-solid fa-paper-plane"></i>
-                        </button>
-                    </form>
-                </div>
-
+                <?php else: ?>
+                    <div class="flex-grow-1 d-flex flex-column align-items-center justify-content-center text-muted bg-light">
+                        <i class="fa-solid fa-comments fs-1 mb-3"></i>
+                        <h5>No hay conversaciones activas</h5>
+                        <p>Selecciona un contacto de la lista para chatear.</p>
+                    </div>
+                <?php endif; ?>
             </div>
-
         </div>
     </div>
-
-    <footer class="text-white text-center py-3 mt-4" style="background-color: #2c3e50;">
-        <div class="container">
-            <p class="mb-0 small">&copy; 2026 SkillForge</p>
-        </div>
-    </footer>
-
+    
     <script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.2/dist/js/bootstrap.bundle.min.js"></script>
-    <script src="js/main.js"></script>
-    <script src="js/chat.js"></script>
 </body>
 </html>
