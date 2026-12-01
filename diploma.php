@@ -31,10 +31,14 @@ if (!$diploma) {
     die("Error: No estás inscrito en este curso o el curso no existe.");
 }
 
-// Si el estatus no es "completado", le podemos poner una fecha ficticia o usar la de inscripción
-$fechaTerminacion = $diploma['estado_inscripcion'] === 'completado' 
-                    ? date('d \d\e F \d\e Y', strtotime($diploma['fecha_inscripcion'])) 
-                    : "Pendiente de completar";
+//si el estatus no es "completado", le podemos poner una fecha ficticia o usar la de inscripcion
+//si no está completado, lo marcamos como completado para que salga el diploma
+if ($diploma['estado_inscripcion'] !== 'completado') {
+    $update = $db->prepare("UPDATE inscripciones SET estatus = 'completado' WHERE usuario_id = :u AND curso_id = :c");
+    $update->execute([':u' => $usuario_id, ':c' => $curso_id]);
+}
+
+$fechaTerminacion = date('d \d\e F \d\e Y'); 
 
 $instructor = $diploma['instructor_nombre'] ?? 'SkillForge';
 ?>

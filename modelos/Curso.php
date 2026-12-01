@@ -32,13 +32,45 @@ class Curso {
     }
 
     //cursos en los que esta inscrito el alumno
-    public function obtenerInscripciones($usuario_id) {
+      public function obtenerInscripciones($usuario_id, $categoria = null, $estado = null, $fechaDesde = null, $fechaHasta = null) {
         $query = "SELECT c.*, i.fecha_inscripcion, i.monto_pagado, i.estatus as estado_inscripcion
                   FROM cursos c
                   INNER JOIN inscripciones i ON c.id = i.curso_id
                   WHERE i.usuario_id = :usuario_id AND c.activo = 1";
+        
+        //filtro categoria
+        if ($categoria && $categoria !== 'Todas') {
+            $query .= " AND c.categoria = :categoria";
+        }
+        
+        //filtro estado
+        if ($estado === 'terminados') {
+            $query .= " AND i.estatus = 'completado'";
+        } elseif ($estado === 'activos') {
+            $query .= " AND i.estatus = 'activo'";
+        }
+
+        //filtro para fechas
+        if ($fechaDesde) {
+            $query .= " AND DATE(i.fecha_inscripcion) >= :fechaDesde";
+        }
+        if ($fechaHasta) {
+            $query .= " AND DATE(i.fecha_inscripcion) <= :fechaHasta";
+        }
+
         $stmt = $this->db->prepare($query);
         $stmt->bindParam(':usuario_id', $usuario_id);
+        
+        if ($categoria && $categoria !== 'Todas') {
+            $stmt->bindParam(':categoria', $categoria);
+        }
+        if ($fechaDesde) {
+            $stmt->bindParam(':fechaDesde', $fechaDesde);
+        }
+        if ($fechaHasta) {
+            $stmt->bindParam(':fechaHasta', $fechaHasta);
+        }
+        
         $stmt->execute();
         return $stmt->fetchAll();
     }
@@ -58,18 +90,47 @@ class Curso {
     }
 
     //ventas agrupadas por curso para un instructor
-    public function obtenerVentasPorCurso($instructor_id) {
-        $query = "SELECT c.id, c.titulo, c.categoria, 
+    public function obtenerVentasPorCurso($instructor_id, $fechaDesde = null, $fechaHasta = null, $categoria = null, $estado = null) {
+        $query = "SELECT c.id, c.titulo, c.categoria, c.activo, c.fecha_creacion,
                     COUNT(i.id) as alumnos,
                     SUM(i.monto_pagado) as ingresos
                   FROM cursos c
                   LEFT JOIN inscripciones i ON c.id = i.curso_id
-                  WHERE c.instructor_id = :instructor_id
-                  GROUP BY c.id";
+                  WHERE c.instructor_id = :instructor_id";
+        
+        //filtros
+        if ($fechaDesde) {
+            $query .= " AND DATE(c.fecha_creacion) >= :fechaDesde";
+        }
+        if ($fechaHasta) {
+            $query .= " AND DATE(c.fecha_creacion) <= :fechaHasta";
+        }
+        if ($categoria && $categoria !== 'Todas') {
+            $query .= " AND c.categoria = :categoria";
+        }
+        if ($estado === 'activos') {
+            $query .= " AND c.activo = 1";
+        } elseif ($estado === 'baja') {
+            $query .= " AND c.activo = 0";
+        }
+
+        $query .= " GROUP BY c.id";
+
         $stmt = $this->db->prepare($query);
         $stmt->bindParam(':instructor_id', $instructor_id);
+        
+        if ($fechaDesde) {
+            $stmt->bindParam(':fechaDesde', $fechaDesde);
+        }
+        if ($fechaHasta) {
+            $stmt->bindParam(':fechaHasta', $fechaHasta);
+        }
+        if ($categoria && $categoria !== 'Todas') {
+            $stmt->bindParam(':categoria', $categoria);
+        }
+        
         $stmt->execute();
-        return $stmt->fetchAll();
+        return $stmt->fetchAll(PDO::FETCH_ASSOC);
     }
 
       //obtener detalles de curso solo por la id
@@ -182,6 +243,13 @@ class Curso {
         $stmt = $this->db->prepare($query);
         $stmt->execute([':usuario_id' => $usuario_id]);
         return $stmt->fetchAll(PDO::FETCH_ASSOC);
+    }
+
+    //obtener los datos de un usuario por su ID, ya bien abajo pero se me paso para la info de lso kardex y eso
+    public function obtenerUsuario($id) {
+        $stmt = $this->db->prepare("SELECT nombre, email, fecha_registro FROM usuarios WHERE id = :id");
+        $stmt->execute([':id' => $id]);
+        return $stmt->fetch(PDO::FETCH_ASSOC);
     }
 }
 ?>

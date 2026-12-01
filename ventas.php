@@ -1,32 +1,37 @@
 <?php
 require_once 'core/Auth.php';
-Auth::check('instructor'); // Solo instructores o admins
+Auth::check('instructor'); //solo pa instructores o admins
 
 require_once 'modelos/Curso.php';
 
-// Datos del instructor logueado
+//datos del instructor logueado
 $instructor_id = $_SESSION['usuario_id'];
 $instructor = [
     "nombre" => $_SESSION['usuario_nombre'] ?? 'Instructor',
     "avatar" => "https://static.vecteezy.com/system/resources/previews/036/280/651/original/default-avatar-profile-icon-social-media-user-image-gray-avatar-icon-blank-profile-silhouette-illustration-vector.jpg"
 ];
 
-// Consultas a la base de datos real
 $modelo = new Curso();
-$resumen = $modelo->obtenerResumenVentas($instructor_id);
-$cursos = $modelo->obtenerVentasPorCurso($instructor_id);
 
-// Valores por defecto si no hay ventas
+//info pa filtros
+$fechaDesde = $_GET['fechaDesde'] ?? null;
+$fechaHasta = $_GET['fechaHasta'] ?? null;
+$categoriaFiltro = $_GET['categoria'] ?? null;
+$estadoFiltro = $_GET['estado'] ?? null;
+
+//traemos los datos con filtros
+$resumen = $modelo->obtenerResumenVentas($instructor_id);
+$cursos = $modelo->obtenerVentasPorCurso($instructor_id, $fechaDesde, $fechaHasta, $categoriaFiltro, $estadoFiltro);
+
 $totalIngresos = $resumen['total_ingresos'] ?? 0;
 $totalAlumnos = $resumen['total_alumnos'] ?? 0;
 $cursosActivos = count($cursos);
 
-// Desglose de pagos (por ahora todo es PayPal, pero puedes agregar más formas después)
 $desglosePagos = [
     ["forma" => "PayPal", "icono" => "fa-paypal", "monto" => $totalIngresos]
 ];
 
-$categorias = ["Todas", "IT & Software", "Marketing", "Diseño", "Negocios", "Idiomas"];
+$categoriasReales = $modelo->obtenerCategorias();
 ?>
 <!DOCTYPE html>
 <html lang="es">
@@ -50,11 +55,7 @@ $categorias = ["Todas", "IT & Software", "Marketing", "Diseño", "Negocios", "Id
                 <span class="navbar-toggler-icon"></span>
             </button>
             <div class="collapse navbar-collapse" id="navbarNav">
-                <form class="d-flex mx-auto" style="width: 40%;">
-                    <input class="form-control me-2" type="search" placeholder="Buscar cursos..." aria-label="Search">
-                    <button class="btn btn-outline-light" type="submit"><i class="fa-solid fa-magnifying-glass"></i></button>
-                </form>
-                <div class="d-flex align-items-center">
+                <div class="d-flex align-items-center ms-auto">
                     <a href="chat.php" class="text-white me-3 text-decoration-none">
                         <i class="fa-solid fa-comments"></i> Mensajes
                     </a>
@@ -65,7 +66,7 @@ $categorias = ["Todas", "IT & Software", "Marketing", "Diseño", "Negocios", "Id
                         </a>
                         <ul class="dropdown-menu dropdown-menu-end">
                             <li><a class="dropdown-item" href="index.php">Inicio</a></li>
-                            <li><a class="dropdown-item" href="adminCategorias.php">Crear Curso</a></li>
+                            <li><a class="dropdown-item" href="crearCurso.php">Crear Curso</a></li>
                             <li><hr class="dropdown-divider"></li>
                             <li><a class="dropdown-item text-danger" href="logout.php" onclick="return confirm('¿Estás seguro de que quieres cerrar sesión?');">
                                     <i class="fa-solid fa-right-from-bracket me-2"></i>Cerrar Sesión
@@ -79,10 +80,7 @@ $categorias = ["Todas", "IT & Software", "Marketing", "Diseño", "Negocios", "Id
     </nav>
 
     <div class="container my-5">
-        
-        <h2 class="fw-bold mb-4" style="color: #2c3e50;">
-           Panel de Ventas
-        </h2>
+        <h2 class="fw-bold mb-4" style="color: #2c3e50;">Panel de Ventas</h2>
 
         <div class="row g-3 mb-4">
             <div class="col-md-4">
@@ -131,29 +129,36 @@ $categorias = ["Todas", "IT & Software", "Marketing", "Diseño", "Negocios", "Id
                 <h5 class="fw-bold mb-3"><i class="fa-solid fa-filter me-2"></i>Filtros</h5>
                 <form method="GET" action="ventas.php">
                     <div class="row g-3">
-                        <div class="col-md-4">
-                            <label class="form-label small fw-semibold">Rango de fechas de creacion</label>
-                            <input type="date" class="form-control form-control-sm" name="fechaDesde">
+                        <div class="col-md-3">
+                            <label class="form-label small fw-semibold">Fecha creación (desde)</label>
+                            <input type="date" class="form-control form-control-sm" name="fechaDesde" value="<?php echo htmlspecialchars($fechaDesde ?? ''); ?>">
                         </div>
-                        <div class="col-md-4">
-                            <label class="form-label small fw-semibold">Categoria</label>
+                        <div class="col-md-3">
+                            <label class="form-label small fw-semibold">Fecha creación (hasta)</label>
+                            <input type="date" class="form-control form-control-sm" name="fechaHasta" value="<?php echo htmlspecialchars($fechaHasta ?? ''); ?>">
+                        </div>
+                        <div class="col-md-3">
+                            <label class="form-label small fw-semibold">Categoría</label>
                             <select class="form-select form-select-sm" name="categoria">
-                                <?php foreach ($categorias as $cat): ?>
-                                    <option value="<?php echo $cat; ?>"><?php echo $cat; ?></option>
+                                <option value="Todas">Todas</option>
+                                <?php foreach ($categoriasReales as $cat): ?>
+                                    <option value="<?php echo $cat['nombre']; ?>" <?php echo ($categoriaFiltro === $cat['nombre']) ? 'selected' : ''; ?>>
+                                        <?php echo $cat['nombre']; ?>
+                                    </option>
                                 <?php endforeach; ?>
                             </select>
                         </div>
-                        <div class="col-md-4">
+                        <div class="col-md-3">
                             <label class="form-label small fw-semibold">Estado</label>
                             <select class="form-select form-select-sm" name="estado">
-                                <option value="todos">Todos</option>
-                                <option value="activos">Solo activos</option>
-                                <option value="baja">Solo dados de baja</option>
+                                <option value="todos" <?php echo ($estadoFiltro === 'todos') ? 'selected' : ''; ?>>Todos</option>
+                                <option value="activos" <?php echo ($estadoFiltro === 'activos') ? 'selected' : ''; ?>>Solo activos</option>
+                                <option value="baja" <?php echo ($estadoFiltro === 'baja') ? 'selected' : ''; ?>>Solo dados de baja</option>
                             </select>
                         </div>
                     </div>
                     <div class="text-end mt-3">
-                        <button type="reset" class="btn btn-sm btn-light me-2">Limpiar</button>
+                        <a href="ventas.php" class="btn btn-sm btn-light me-2">Limpiar</a>
                         <button type="submit" class="btn btn-sm text-white" style="background-color: #2c3e50;">Aplicar Filtros</button>
                     </div>
                 </form>
@@ -162,9 +167,7 @@ $categorias = ["Todas", "IT & Software", "Marketing", "Diseño", "Negocios", "Id
 
         <div class="card border-0 shadow-sm mb-4">
             <div class="card-body">
-                <h5 class="fw-bold mb-3">
-                   Vista General por Curso
-                </h5>
+                <h5 class="fw-bold mb-3">Vista General por Curso</h5>
                 <div class="table-responsive">
                     <table class="table table-hover align-middle">
                         <thead class="table-light">
@@ -179,7 +182,7 @@ $categorias = ["Todas", "IT & Software", "Marketing", "Diseño", "Negocios", "Id
                         <tbody>
                             <?php if (empty($cursos)): ?>
                                 <tr>
-                                    <td colspan="5" class="text-center text-muted py-3">No tienes cursos ni ventas aún.</td>
+                                    <td colspan="5" class="text-center text-muted py-3">No se encontraron cursos con esos filtros.</td>
                                 </tr>
                             <?php else: ?>
                                 <?php foreach ($cursos as $curso): ?>
@@ -217,7 +220,6 @@ $categorias = ["Todas", "IT & Software", "Marketing", "Diseño", "Negocios", "Id
                 </div>
             </div>
         </div>
-
     </div>
 
     <footer class="text-white text-center py-4 mt-5" style="background-color: #2c3e50;">
@@ -227,7 +229,5 @@ $categorias = ["Todas", "IT & Software", "Marketing", "Diseño", "Negocios", "Id
     </footer>
 
     <script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.2/dist/js/bootstrap.bundle.min.js"></script>
-    <script src="js/main.js"></script>
-    <script src="js/ventas.js"></script>
 </body>
 </html>

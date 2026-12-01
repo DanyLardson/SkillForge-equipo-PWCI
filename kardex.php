@@ -1,24 +1,28 @@
 <?php
 session_start();
 require_once 'core/Auth.php';
-Auth::check(); // candado pa que solo los logueados puedan ver esto
+Auth::check(); //candado pa que solo los logueados puedan ver esto
 
 require_once 'modelos/Curso.php';
 
-//datos del usuario de la sesion
+$modelo = new Curso(); 
+
+$categoriaFiltro = $_GET['categoria'] ?? null;
+$estadoFiltro = $_GET['estado'] ?? null;
+$fechaDesde = $_GET['fechaDesde'] ?? null;
+$fechaHasta = $_GET['fechaHasta'] ?? null;
+
+$usuarioReal = $modelo->obtenerUsuario($_SESSION['usuario_id']);
 $estudiante = [
-    "nombre" => $_SESSION['usuario_nombre'] ?? 'Estudiante',
-    "email" => "correo@ejemplo.com", 
-    "avatar" => "https://static.vecteezy.com/system/resources/previews/036/280/651/original/default-avatar-profile-icon-social-media-user-image-gray-avatar-icon-blank-profile-silhouette-illustration-vector.jpg",
-    "fechaRegistro" => "Miembro"
+    "nombre" => $usuarioReal['nombre'],
+    "email" => $usuarioReal['email'],
+    "avatar" => "https://static.vecteezy.com/system/resources/previews/036/280/651/original/default-avatar-profile-icon-social-media-user-image-gray-avatar-icon-blank-profile-silhouette-illustration-vector.jpg", 
+    "fechaRegistro" => date('d M Y', strtotime($usuarioReal['fecha_registro']))
 ];
 
-//Inscripciones de la bd
-$modelo = new Curso();
-$cursosInscritos = $modelo->obtenerInscripciones($_SESSION['usuario_id']);
-
-$categorias = ["Todas", "IT & Software", "Marketing", "Diseño", "Negocios", "Idiomas"];
+$cursosInscritos = $modelo->obtenerInscripciones($_SESSION['usuario_id'], $categoriaFiltro, $estadoFiltro, $fechaDesde, $fechaHasta);
 $totalCursos = count($cursosInscritos);
+$categoriasReales = $modelo->obtenerCategorias();
 ?>
 <!DOCTYPE html>
 <html lang="es">
@@ -42,11 +46,7 @@ $totalCursos = count($cursosInscritos);
                 <span class="navbar-toggler-icon"></span>
             </button>
             <div class="collapse navbar-collapse" id="navbarNav">
-                <form class="d-flex mx-auto" style="width: 40%;">
-                    <input class="form-control me-2" type="search" placeholder="Buscar cursos..." aria-label="Search">
-                    <button class="btn btn-outline-light" type="submit"><i class="fa-solid fa-magnifying-glass"></i></button>
-                </form>
-                <div class="d-flex align-items-center">
+                <div class="d-flex align-items-center ms-auto">
                     <a href="chat.php" class="text-white me-3 text-decoration-none">
                         <i class="fa-solid fa-comments"></i> Mensajes
                     </a>
@@ -112,31 +112,35 @@ $totalCursos = count($cursosInscritos);
                     <div class="row g-3">
                         <div class="col-md-3">
                             <label class="form-label small fw-semibold">Fecha de inscripcion (desde)</label>
-                            <input type="date" class="form-control form-control-sm" name="fechaDesde">
+                            <input type="date" class="form-control form-control-sm" name="fechaDesde" value="<?php echo htmlspecialchars($fechaDesde ?? ''); ?>">
                         </div>
                         <div class="col-md-3">
                             <label class="form-label small fw-semibold">Fecha de inscripcion (hasta)</label>
-                            <input type="date" class="form-control form-control-sm" name="fechaHasta">
+                            <input type="date" class="form-control form-control-sm" name="fechaHasta" value="<?php echo htmlspecialchars($fechaHasta ?? ''); ?>">
                         </div>
                         <div class="col-md-3">
                             <label class="form-label small fw-semibold">Categoria</label>
                             <select class="form-select form-select-sm" name="categoria">
-                                <?php foreach ($categorias as $cat): ?>
-                                    <option value="<?php echo $cat; ?>"><?php echo $cat; ?></option>
+                                <option value="Todas">Todas</option>
+                                <?php foreach ($categoriasReales as $cat): ?>
+                                    <option value="<?php echo $cat['nombre']; ?>" <?php echo ($categoriaFiltro === $cat['nombre']) ? 'selected' : ''; ?>>
+                                        <?php echo $cat['nombre']; ?>
+                                    </option>
                                 <?php endforeach; ?>
                             </select>
                         </div>
                         <div class="col-md-3">
                             <label class="form-label small fw-semibold">Estado</label>
                             <select class="form-select form-select-sm" name="estado">
-                                <option value="todos">Todos</option>
-                                <option value="terminados">Solo terminados</option>
-                                <option value="activos">Solo activos</option>
+                                <option value="todos" <?php echo ($estadoFiltro === 'todos') ? 'selected' : ''; ?>>Todos</option>
+                                <option value="terminados" <?php echo ($estadoFiltro === 'terminados') ? 'selected' : ''; ?>>Solo terminados</option>
+                                <option value="activos" <?php echo ($estadoFiltro === 'activos') ? 'selected' : ''; ?>>Solo activos</option>
                             </select>
                         </div>
                     </div>
                     <div class="text-end mt-3">
-                        <button type="reset" class="btn btn-sm btn-light me-2">Limpiar</button>
+                        
+                        <a href="kardex.php" class="btn btn-sm btn-light me-2">Limpiar</a>
                         <button type="submit" class="btn btn-sm text-white" style="background-color: #2c3e50;">Aplicar Filtros</button>
                     </div>
                 </form>
@@ -161,7 +165,7 @@ $totalCursos = count($cursosInscritos);
                         <tbody>
                             <?php if (empty($cursosInscritos)): ?>
                                 <tr>
-                                    <td colspan="6" class="text-center text-muted py-4">Aún no estás inscrito en ningún curso. ¡Explora el catálogo!</td>
+                                    <td colspan="6" class="text-center text-muted py-4">No se encontraron cursos con esos filtros.</td>
                                 </tr>
                             <?php else: ?>
                                 <?php foreach ($cursosInscritos as $curso): ?>
