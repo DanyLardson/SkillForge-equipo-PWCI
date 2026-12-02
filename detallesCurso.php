@@ -73,6 +73,15 @@ $usuarioLogueado = isset($_SESSION['usuario_id']);
                 <span class="badge bg-primary mb-2"><?php echo htmlspecialchars($cursoActual['categoria']); ?></span>
                 <h1 class="fw-bold mb-3"><?php echo htmlspecialchars($cursoActual['titulo']); ?></h1>
                 
+                <!-- boton para agregar niveles, solo visible para el instructor dueño del curso -->
+                <?php if (isset($_SESSION['usuario_id']) && ($_SESSION['usuario_id'] == $cursoActual['instructor_id'])): ?>
+                    <div class="mb-4">
+                        <a href="crearNivel.php?curso_id=<?php echo $cursoActual['id']; ?>" class="btn btn-outline-primary btn-sm">
+                            <i class="fa-solid fa-plus-circle me-1"></i> Agregar Nivel a este Curso
+                        </a>
+                    </div>
+                <?php endif; ?>
+
                 <div class="d-flex align-items-center mb-4">
                     <span class="text-warning me-2"><i class="fa-solid fa-star"></i> <?php echo $cursoActual['rating']; ?></span>
                     <span class="text-muted me-3">(<?php echo count($comentarios); ?> calificaciones)</span>
@@ -81,6 +90,73 @@ $usuarioLogueado = isset($_SESSION['usuario_id']);
                 <h4 class="fw-bold mb-3">Descripcion del curso</h4>
                 <p class="text-muted"><?php echo htmlspecialchars($cursoActual['descripcion']); ?></p>
 
+                <!-- seccion de niveles -->
+                <?php if (isset($_GET['success_nivel'])): ?>
+                    <div class="alert alert-success mt-4">Nivel agregado correctamente</div>
+                <?php endif; ?>
+
+                <h4 class="fw-bold mt-5 mb-3">Contenido del curso</h4>
+                <?php 
+                $niveles = $modelo->obtenerNiveles($id);
+                $progresoAlumno = $yaInscrito ? $modelo->obtenerProgresoAlumno($_SESSION['usuario_id'], $id) : [];
+                
+                if (empty($niveles)): ?>
+                    <p class="text-muted">El instructor aun no ha subido niveles para este curso.</p>
+                <?php else: ?>
+                    <div class="accordion" id="accordionNiveles">
+                        <?php foreach ($niveles as $nivel): 
+                            $completado = in_array($nivel['id'], $progresoAlumno);
+                        ?>
+                            <div class="accordion-item">
+                                <h2 class="accordion-header">
+                                    <button class="accordion-button collapsed fw-bold" type="button" data-bs-toggle="collapse" data-bs-target="#nivel<?php echo $nivel['id']; ?>">
+                                        <?php if ($completado): ?>
+                                            <i class="fa-solid fa-circle-check text-success me-2"></i>
+                                        <?php else: ?>
+                                            <i class="fa-solid fa-play-circle me-2" style="color: #16a085;"></i>
+                                        <?php endif; ?>
+                                        Nivel <?php echo $nivel['orden']; ?>: <?php echo htmlspecialchars($nivel['titulo']); ?>
+                                    </button>
+                                </h2>
+                                <div id="nivel<?php echo $nivel['id']; ?>" class="accordion-collapse collapse" data-bs-parent="#accordionNiveles">
+                                    <div class="accordion-body">
+                                        <?php if ($yaInscrito): ?>
+                                            <div class="ratio ratio-16x9 mb-3">
+                                                <?php 
+                                                    $video_url = $nivel['video_url'];
+                                                    if (strpos($video_url, 'youtube.com/watch?v=') !== false) {
+                                                        $video_id = explode('v=', $video_url)[1];
+                                                        $video_id = explode('&', $video_id)[0];
+                                                        $video_url = 'https://www.youtube.com/embed/' . $video_id;
+                                                    } elseif (strpos($video_url, 'youtu.be/') !== false) {
+                                                        $video_id = explode('youtu.be/', $video_url)[1];
+                                                        $video_id = explode('?', $video_id)[0];
+                                                        $video_url = 'https://www.youtube.com/embed/' . $video_id;
+                                                    }
+                                                ?>
+                                                <iframe src="<?php echo htmlspecialchars($video_url); ?>" allowfullscreen></iframe>
+                                            </div>
+                                            
+                                            <?php if (!$completado && $_SESSION['usuario_id'] != $cursoActual['instructor_id']): ?>
+                                                <form method="POST" action="marcar_nivel.php">
+                                                    <input type="hidden" name="curso_id" value="<?php echo $id; ?>">
+                                                    <input type="hidden" name="nivel_id" value="<?php echo $nivel['id']; ?>">
+                                                    <button type="submit" class="btn btn-sm btn-success">Marcar como completado</button>
+                                                </form>
+                                            <?php elseif ($completado): ?>
+                                                <p class="text-success small mb-0"><i class="fa-solid fa-check"></i> Nivel completado (Ya puedes ver el video las veces que quieras)</p>
+                                            <?php endif; ?>
+                                            
+                                        <?php else: ?>
+                                            <p class="text-muted mb-0">Compra el curso para ver este video y acceder al contenido.</p>
+                                        <?php endif; ?>
+                                    </div>
+                                </div>
+                            </div>
+                        <?php endforeach; ?>
+                    </div>
+                <?php endif; ?>
+
                 <!-- la seccion de comentarios -->
                 <h4 class="fw-bold mt-5 mb-3">Comentarios de los estudiantes</h4>
                 
@@ -88,7 +164,6 @@ $usuarioLogueado = isset($_SESSION['usuario_id']);
                     <div class="alert alert-success">¡Comentario guardado exitosamente!</div>
                 <?php endif; ?>
 
-                <!-- formulario para comentar -->
                 <?php if ($usuarioLogueado): ?>
                     <div class="card mb-4 border-0 shadow-sm bg-light">
                         <div class="card-body">
@@ -115,7 +190,6 @@ $usuarioLogueado = isset($_SESSION['usuario_id']);
                     <p class="text-muted small"><a href="login.php">Inicia sesión</a> para dejar un comentario.</p>
                 <?php endif; ?>
 
-                <!--lista de comentarios -->
                 <?php if (empty($comentarios)): ?>
                     <p class="text-muted">Aún no hay comentarios. ¡Sé el primero en opinar!</p>
                 <?php else: ?>
@@ -140,7 +214,6 @@ $usuarioLogueado = isset($_SESSION['usuario_id']);
                 <?php endif; ?>
             </div>
 
-            <!-- sidebar de compra -->
             <div class="col-lg-4">
                 <div class="card shadow border-0 sticky-top" style="top: 20px;">
                     <div class="card-body p-4">
@@ -185,7 +258,7 @@ $usuarioLogueado = isset($_SESSION['usuario_id']);
     const btn = document.getElementById('btnComprar');
     const params = new URLSearchParams(window.location.search);
     const cursoId = params.get('id');
-    const monto = <?php echo $cursoActual['precio']; ?>; //precio real del curso
+    const monto = <?php echo $cursoActual['precio']; ?>;
 
     if (!cursoId) {
         alert("Error: No se identificó el curso.");
@@ -195,7 +268,6 @@ $usuarioLogueado = isset($_SESSION['usuario_id']);
     btn.innerHTML = '<i class="fa-solid fa-spinner fa-spin me-2"></i> Conectando con PayPal...';
     btn.disabled = true;
 
-    //llamamos a la api de paypal para crear la orden 
     fetch('api/paypal.php', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
@@ -204,11 +276,7 @@ $usuarioLogueado = isset($_SESSION['usuario_id']);
     .then(res => res.json().then(data => ({ status: res.status, body: data })))
     .then(res => {
         if (res.status === 201 && res.body.status === "CREATED") {
-            
-            //si paypal da el link redirigimos al usuario a pagar 
             if (res.body.link_pago) {
-                
-                //guardamos el curso en la bd, para que quede registrado aunque el pago se haga alla 
                 let formData = new FormData();
                 formData.append('curso_id', cursoId);
                 formData.append('monto', monto);
@@ -217,10 +285,8 @@ $usuarioLogueado = isset($_SESSION['usuario_id']);
                     method: 'POST',
                     body: formData
                 }).then(() => {
-                    //despues de guardar lo mandamos a la ventana del paypal
                     window.location.href = res.body.link_pago;
                 });
-
             } else {
                 alert("Error: PayPal no devolvió el link de pago.");
                 btn.innerHTML = '<i class="fa-brands fa-paypal me-2"></i> Comprar con PayPal';

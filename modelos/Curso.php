@@ -251,5 +251,61 @@ class Curso {
         $stmt->execute([':id' => $id]);
         return $stmt->fetch(PDO::FETCH_ASSOC);
     }
+
+
+    //niveles y progreso
+    public function crearNivel($curso_id, $titulo, $video_url, $orden) {
+        $stmt = $this->db->prepare("INSERT INTO niveles (curso_id, titulo, video_url, orden) VALUES (:curso_id, :titulo, :video_url, :orden)");
+        return $stmt->execute([':curso_id' => $curso_id, ':titulo' => $titulo, ':video_url' => $video_url, ':orden' => $orden]);
+    }
+    public function obtenerNiveles($curso_id) {
+        $stmt = $this->db->prepare("SELECT * FROM niveles WHERE curso_id = :curso_id ORDER BY orden ASC");
+        $stmt->execute([':curso_id' => $curso_id]);
+        return $stmt->fetchAll(PDO::FETCH_ASSOC);
+    }
+    public function obtenerProgresoAlumno($usuario_id, $curso_id) {
+        //devuelve un arreglo con los ids de los cursos completaods
+        $query = "SELECT p.nivel_id 
+                  FROM progreso p
+                  INNER JOIN inscripciones i ON p.inscripcion_id = i.id
+                  WHERE i.usuario_id = :usuario_id AND i.curso_id = :curso_id AND p.completado = 1";
+        $stmt = $this->db->prepare($query);
+        $stmt->execute([':usuario_id' => $usuario_id, ':curso_id' => $curso_id]);
+        return array_column($stmt->fetchAll(PDO::FETCH_ASSOC), 'nivel_id');
+    }
+    public function marcarNivelCompletado($usuario_id, $curso_id, $nivel_id) {
+        //obtiene el id de la inscripcion
+        $stmt = $this->db->prepare("SELECT id FROM inscripciones WHERE usuario_id = :u AND curso_id = :c");
+        $stmt->execute([':u' => $usuario_id, ':c' => $curso_id]);
+        $inscripcion = $stmt->fetch(PDO::FETCH_ASSOC);
+        
+        if (!$inscripcion) return false;
+        $inscripcion_id = $inscripcion['id'];
+
+        //insertar o actualizar el progreso y evitar duplicados
+        $check = $this->db->prepare("SELECT id FROM progreso WHERE inscripcion_id = :i AND nivel_id = :n");
+        $check->execute([':i' => $inscripcion_id, ':n' => $nivel_id]);
+        
+        if ($check->fetch()) {
+            $update = $this->db->prepare("UPDATE progreso SET completado = 1, fecha_completado = NOW() WHERE inscripcion_id = :i AND nivel_id = :n");
+            return $update->execute([':i' => $inscripcion_id, ':n' => $nivel_id]);
+        } else {
+            $insert = $this->db->prepare("INSERT INTO progreso (inscripcion_id, nivel_id, completado, fecha_completado) VALUES (:i, :n, 1, NOW())");
+            return $insert->execute([':i' => $inscripcion_id, ':n' => $nivel_id]);
+        }
+    }
+    public function verificarCursoCompletado($usuario_id, $curso_id) {
+        //cuenta cuantos niveles tiene el curso y cuantos ha completado el alumno
+        $totalNiveles = count($this->obtenerNiveles($curso_id));
+        $completados = count($this->obtenerProgresoAlumno($usuario_id, $curso_id));
+
+        if ($totalNiveles > 0 && $totalNiveles === $completados) {
+            //Y si completo todo actualizamos la inscripcion a completado
+            $stmt = $this->db->prepare("UPDATE inscripciones SET estatus = 'completado' WHERE usuario_id = :u AND curso_id = :c");
+            $stmt->execute([':u' => $usuario_id, ':c' => $curso_id]);
+            return true;
+        }
+        return false;
+    }
 }
 ?>
