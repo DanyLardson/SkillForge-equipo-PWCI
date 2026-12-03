@@ -64,7 +64,7 @@ $totalEliminados = count(array_filter($comentarios, fn($c) => $c['eliminado'] ==
                     <div class="card mb-3 border-0 shadow-sm <?php echo $comentario['eliminado'] ? 'bg-light' : ''; ?>">
                         <div class="card-body">
                             <div class="d-flex mb-2">
-                                <i class="fa-solid fa-circle-user fs-2 text-secondary me-3"></i>
+                                <img src="<?php echo !empty($comentario['usuario_avatar']) ? htmlspecialchars($comentario['usuario_avatar']) : 'https://static.vecteezy.com/system/resources/previews/036/280/651/original/default-avatar-profile-icon-social-media-user-image-gray-avatar-icon-blank-profile-silhouette-illustration-vector.jpg'; ?>" class="rounded-circle me-3" width="45" height="45" style="object-fit:cover;">
                                 <div class="flex-grow-1">
                                     <h6 class="fw-bold mb-0"><?php echo htmlspecialchars($comentario['usuario_nombre']); ?></h6>
                                     <small class="text-muted">

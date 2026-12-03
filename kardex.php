@@ -1,7 +1,7 @@
 <?php
 session_start();
 require_once 'core/Auth.php';
-Auth::check(); //candado pa que solo los logueados puedan ver esto
+Auth::check(); 
 
 require_once 'modelos/Curso.php';
 
@@ -13,10 +13,12 @@ $fechaDesde = $_GET['fechaDesde'] ?? null;
 $fechaHasta = $_GET['fechaHasta'] ?? null;
 
 $usuarioReal = $modelo->obtenerUsuario($_SESSION['usuario_id']);
+$avatarPorDefecto = "https://static.vecteezy.com/system/resources/previews/036/280/651/original/default-avatar-profile-icon-social-media-user-image-gray-avatar-icon-blank-profile-silhouette-illustration-vector.jpg";
+
 $estudiante = [
     "nombre" => $usuarioReal['nombre'],
     "email" => $usuarioReal['email'],
-    "avatar" => "https://static.vecteezy.com/system/resources/previews/036/280/651/original/default-avatar-profile-icon-social-media-user-image-gray-avatar-icon-blank-profile-silhouette-illustration-vector.jpg", 
+    "avatar" => !empty($usuarioReal['avatar']) ? $usuarioReal['avatar'] : $avatarPorDefecto,
     "fechaRegistro" => date('d M Y', strtotime($usuarioReal['fecha_registro']))
 ];
 
@@ -139,7 +141,6 @@ $categoriasReales = $modelo->obtenerCategorias();
                         </div>
                     </div>
                     <div class="text-end mt-3">
-                        
                         <a href="kardex.php" class="btn btn-sm btn-light me-2">Limpiar</a>
                         <button type="submit" class="btn btn-sm text-white" style="background-color: #2c3e50;">Aplicar Filtros</button>
                     </div>
@@ -203,6 +204,63 @@ $categoriasReales = $modelo->obtenerCategorias();
         </div>
     </div>
 
+    <div class="modal fade" id="modalEditarPerfil" tabindex="-1">
+        <div class="modal-dialog modal-lg">
+            <div class="modal-content">
+                <div class="modal-header text-white" style="background-color: #16a085;">
+                    <h5 class="modal-title"><i class="fa-solid fa-user-pen me-2"></i>Editar Perfil</h5>
+                    <button type="button" class="btn-close btn-close-white" data-bs-dismiss="modal"></button>
+                </div>
+                <div class="modal-body">
+                    <form id="formEditarPerfil">
+                    <div class="row">
+                        <div class="col-md-12 mb-3">
+                            <label class="form-label fw-semibold">Nombre completo</label>
+                            <input type="text" id="editNombre" class="form-control" value="<?php echo htmlspecialchars($estudiante['nombre']); ?>" required>
+                        </div>
+                        <div class="col-md-12 mb-3">
+                            <label class="form-label fw-semibold">Correo Electronico</label>
+                            <input type="email" id="editEmail" class="form-control" value="<?php echo htmlspecialchars($estudiante['email']); ?>" required>
+                        </div>
+                        <div class="col-md-6 mb-3">
+                            <label class="form-label fw-semibold">Genero</label>
+                            <select id="editGenero" class="form-select">
+                                <option value="">Selecciona...</option>
+                                <option value="M">Masculino</option>
+                                <option value="F">Femenino</option>
+                                <option value="O">Otro</option>
+                            </select>
+                        </div>
+                        <div class="col-md-6 mb-3">
+                            <label class="form-label fw-semibold">Fecha de Nacimiento</label>
+                            <input type="date" id="editFechaNac" class="form-control">
+                        </div>
+                        <!-- CAMPO DE CONTRASEÑA (opcional) -->
+                        <div class="col-md-12 mb-3">
+                            <label class="form-label fw-semibold">Cambiar Contraseña (dejar en blanco si no se desea)</label>
+                            <input type="password" id="editPassword" class="form-control" placeholder="Nueva contraseña...">
+                            <div class="form-text small">Min. 8 caracteres, 1 mayúscula, 1 número y 1 símbolo.</div>
+                        </div>
+                        
+                        <!-- CAMPO DE FOTO (URL) -->
+                        <div class="col-md-12 mb-3">
+                            <label class="form-label fw-semibold">URL de Foto de Perfil (Avatar)</label>
+                            <input type="url" id="editAvatar" class="form-control" placeholder="Pega la URL de tu nueva foto aquí" value="<?php echo ($estudiante['avatar'] !== 'https://static.vecteezy.com/system/resources/previews/036/280/651/original/default-avatar-profile-icon-social-media-user-image-gray-avatar-icon-blank-profile-silhouette-illustration-vector.jpg') ? htmlspecialchars($estudiante['avatar']) : ''; ?>">
+                            <div class="form-text small">Pega el enlace de una imagen de internet.</div>
+                        </div>
+                    </div>
+                </form>
+                </div>
+                <div class="modal-footer">
+                    <button type="button" class="btn btn-secondary" data-bs-dismiss="modal">Cancelar</button>
+                    <button type="button" class="btn text-white" id="btnGuardarPerfil" style="background-color: #16a085;">
+                        <i class="fa-solid fa-save me-1"></i> Guardar Cambios
+                    </button>
+                </div>
+            </div>
+        </div>
+    </div>
+
     <footer class="text-white text-center py-4 mt-5" style="background-color: #2c3e50;">
         <div class="container">
             <p class="mb-1">&copy; 2026 SkillForge</p>
@@ -210,7 +268,50 @@ $categoriasReales = $modelo->obtenerCategorias();
     </footer>
 
     <script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.2/dist/js/bootstrap.bundle.min.js"></script>
-    <script src="js/main.js"></script>
-    <script src="js/kardex.js"></script>
+    
+    <script>
+    document.getElementById('btnGuardarPerfil').addEventListener('click', function() {
+        const nombre = document.getElementById('editNombre').value;
+        const email = document.getElementById('editEmail').value;
+        const genero = document.getElementById('editGenero').value;
+        const fechaNacimiento = document.getElementById('editFechaNac').value;
+        const password = document.getElementById('editPassword').value;
+        const avatar = document.getElementById('editAvatar').value;
+        
+        const btn = this;
+
+        btn.innerHTML = '<i class="fa-solid fa-spinner fa-spin"></i> Guardando...';
+        btn.disabled = true;
+
+        fetch('api/perfil.php', {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({ 
+                nombre: nombre, 
+                email: email,
+                genero: genero,
+                fechaNacimiento: fechaNacimiento,
+                password: password, //si esta vacío, la api no lo actualiza
+                avatar: avatar
+            })
+        })
+        .then(res => res.json())
+        .then(data => {
+            if (data.success) {
+                alert('Perfil actualizado correctamente');
+                window.location.reload(); 
+            } else {
+                alert('Error: ' + data.error);
+                btn.innerHTML = '<i class="fa-solid fa-save me-1"></i> Guardar Cambios';
+                btn.disabled = false;
+            }
+        })
+        .catch(err => {
+            alert('Error de conexión');
+            btn.innerHTML = '<i class="fa-solid fa-save me-1"></i> Guardar Cambios';
+            btn.disabled = false;
+        });
+    });
+    </script>
 </body>
 </html>

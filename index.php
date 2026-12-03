@@ -5,7 +5,20 @@ require_once 'modelos/Curso.php';
 $usuarioLogueado = isset($_SESSION['usuario_id']);
 $tipoUsuario = $_SESSION['usuario_rol'] ?? 'estudiante';
 $nombreUsuario = $_SESSION['usuario_nombre'] ?? 'Invitado';
-$avatarUsuario = "https://static.vecteezy.com/system/resources/previews/036/280/651/original/default-avatar-profile-icon-social-media-user-image-gray-avatar-icon-blank-profile-silhouette-illustration-vector.jpg";
+$avatarPorDefecto = "https://static.vecteezy.com/system/resources/previews/036/280/651/original/default-avatar-profile-icon-social-media-user-image-gray-avatar-icon-blank-profile-silhouette-illustration-vector.jpg";
+//para la foto
+$avatarUsuario = $avatarPorDefecto; 
+if (isset($_SESSION['usuario_id'])) {
+    require_once 'config/Database.php';
+    $database = new Database();
+    $db = $database->connect();
+    $stmt = $db->prepare("SELECT avatar FROM usuarios WHERE id = :id");
+    $stmt->execute([':id' => $_SESSION['usuario_id']]);
+    $userData = $stmt->fetch();
+    if ($userData && !empty($userData['avatar'])) {
+        $avatarUsuario = $userData['avatar'];
+    }
+}
 
 //Ya de una traer categorias reales, bro creo que aqui ya no hay nada simulado
 $modelo = new Curso(); 

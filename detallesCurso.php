@@ -197,7 +197,7 @@ $usuarioLogueado = isset($_SESSION['usuario_id']);
                         <div class="card mb-3 border-0 shadow-sm">
                             <div class="card-body">
                                 <div class="d-flex mb-2">
-                                    <i class="fa-solid fa-circle-user fs-1 text-secondary me-3"></i>
+                                    <img src="<?php echo !empty($comentario['usuario_avatar']) ? htmlspecialchars($comentario['usuario_avatar']) : 'https://static.vecteezy.com/system/resources/previews/036/280/651/original/default-avatar-profile-icon-social-media-user-image-gray-avatar-icon-blank-profile-silhouette-illustration-vector.jpg'; ?>" class="rounded-circle me-3" width="50" height="50" style="object-fit:cover;">
                                     <div>
                                         <h6 class="fw-bold mb-0"><?php echo htmlspecialchars($comentario['usuario_nombre']); ?></h6>
                                         <small class="text-muted"><?php echo date('d M Y', strtotime($comentario['fecha_creacion'])); ?></small>
@@ -235,7 +235,7 @@ $usuarioLogueado = isset($_SESSION['usuario_id']);
                         <hr>
                         <h6 class="fw-bold mb-3">Instructor:</h6>
                         <div class="d-flex align-items-center">
-                            <i class="fa-solid fa-circle-user fs-2 me-2 text-secondary"></i>
+                            <img src="<?php echo !empty($comentario['usuario_avatar']) ? htmlspecialchars($comentario['usuario_avatar']) : 'https://static.vecteezy.com/system/resources/previews/036/280/651/original/default-avatar-profile-icon-social-media-user-image-gray-avatar-icon-blank-profile-silhouette-illustration-vector.jpg'; ?>" class="rounded-circle me-3" width="50" height="50" style="object-fit:cover;">
                             <div>
                                 <p class="fw-bold mb-0"><?php echo htmlspecialchars($cursoActual['instructor_nombre'] ?? 'Instructor'); ?></p>
                             </div>

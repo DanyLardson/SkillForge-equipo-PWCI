@@ -73,7 +73,7 @@ $usuarioActual = ["nombre" => $_SESSION['usuario_nombre']];
                             <a href="chat.php?contacto=<?php echo $inst['id']; ?>" 
                                class="list-group-item list-group-item-action border-0 py-3 <?php echo ($contacto_id == $inst['id']) ? 'bg-light border-start border-4 border-success' : ''; ?>">
                                 <div class="d-flex align-items-center">
-                                    <i class="fa-solid fa-circle-user fs-2 me-3 text-secondary"></i>
+                                    <img src="<?php echo !empty($inst['avatar']) ? htmlspecialchars($inst['avatar']) : 'https://static.vecteezy.com/system/resources/previews/036/280/651/original/default-avatar-profile-icon-social-media-user-image-gray-avatar-icon-blank-profile-silhouette-illustration-vector.jpg'; ?>" class="rounded-circle me-3" width="40" height="40" style="object-fit:cover;">
                                     <div>
                                         <strong class="d-block text-dark"><?php echo htmlspecialchars($inst['nombre']); ?></strong>
                                         <small class="text-muted"><i class="fa-solid fa-user-tie me-1"></i><?php echo ucfirst($inst['rol']); ?></small>
@@ -89,7 +89,7 @@ $usuarioActual = ["nombre" => $_SESSION['usuario_nombre']];
             <div class="col-lg-8 col-md-7 chat-main">
                 <?php if ($contactoActual): ?>
                     <div class="p-3 border-bottom d-flex align-items-center bg-white">
-                        <i class="fa-solid fa-circle-user fs-2 me-3 text-secondary"></i>
+                        <img src="<?php echo !empty($contactoActual['avatar']) ? htmlspecialchars($contactoActual['avatar']) : 'https://static.vecteezy.com/system/resources/previews/036/280/651/original/default-avatar-profile-icon-social-media-user-image-gray-avatar-icon-blank-profile-silhouette-illustration-vector.jpg'; ?>" class="rounded-circle me-3" width="45" height="45" style="object-fit:cover;">
                         <div>
                             <strong class="d-block text-dark"><?php echo htmlspecialchars($contactoActual['nombre']); ?></strong>
                             <small class="text-muted"><?php echo htmlspecialchars($contactoActual['email']); ?></small>

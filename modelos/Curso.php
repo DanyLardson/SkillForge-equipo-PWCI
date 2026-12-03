@@ -141,8 +141,8 @@ class Curso {
     }
 
     //obtener comentarios reales de un curso
-    public function obtenerComentarios($curso_id) {
-        $stmt = $this->db->prepare("SELECT co.*, u.nombre as usuario_nombre FROM comentarios co INNER JOIN usuarios u ON co.usuario_id = u.id WHERE co.curso_id = :curso_id AND co.eliminado = 0 ORDER BY co.fecha_creacion DESC");
+     public function obtenerComentarios($curso_id) {
+        $stmt = $this->db->prepare("SELECT co.*, u.nombre as usuario_nombre, u.avatar as usuario_avatar FROM comentarios co INNER JOIN usuarios u ON co.usuario_id = u.id WHERE co.curso_id = :curso_id AND co.eliminado = 0 ORDER BY co.fecha_creacion DESC");
         $stmt->execute([':curso_id' => $curso_id]);
         return $stmt->fetchAll();
     }
@@ -160,7 +160,8 @@ class Curso {
 
     //para el adminUsuarios.php
     public function obtenerTodosLosUsuarios() {
-        $stmt = $this->db->query("SELECT id, nombre, email, rol, activo, fecha_registro FROM usuarios ORDER BY fecha_registro DESC");
+        // Aquí ya traemos el avatar
+        $stmt = $this->db->query("SELECT id, nombre, email, rol, activo, fecha_registro, avatar FROM usuarios ORDER BY fecha_registro DESC");
         return $stmt->fetchAll(PDO::FETCH_ASSOC);
     }
 
@@ -170,8 +171,8 @@ class Curso {
     }
 
     //para el adminComentarios
-    public function obtenerTodosLosComentarios() {
-        $query = "SELECT c.*, u.nombre as usuario_nombre, cu.titulo as curso_titulo 
+     public function obtenerTodosLosComentarios() {
+        $query = "SELECT c.*, u.nombre as usuario_nombre, u.avatar as usuario_avatar, cu.titulo as curso_titulo 
                   FROM comentarios c 
                   INNER JOIN usuarios u ON c.usuario_id = u.id 
                   INNER JOIN cursos cu ON c.curso_id = cu.id 
@@ -223,10 +224,9 @@ class Curso {
         return $stmt->execute([':emisor_id' => $emisor_id, ':receptor_id' => $receptor_id, ':mensaje' => $mensaje]);
     }
 
-     public function obtenerContactos($usuario_id) {
-        //busca los usuarios con los que tengas mensajes o que te hayan enviado
-        //tambien te pone a tus instructores de los cursos que te has inscrito
-        $query = "SELECT DISTINCT u.id, u.nombre, u.email, u.rol
+    public function obtenerContactos($usuario_id) {
+        // Agregamos u.avatar al select
+        $query = "SELECT DISTINCT u.id, u.nombre, u.email, u.rol, u.avatar
                   FROM usuarios u
                   WHERE u.id != :usuario_id AND u.activo = 1 AND (
                       u.id IN (SELECT receptor_id FROM mensajes WHERE emisor_id = :usuario_id)
@@ -247,7 +247,7 @@ class Curso {
 
     //obtener los datos de un usuario por su ID, ya bien abajo pero se me paso para la info de lso kardex y eso
     public function obtenerUsuario($id) {
-        $stmt = $this->db->prepare("SELECT nombre, email, fecha_registro FROM usuarios WHERE id = :id");
+        $stmt = $this->db->prepare("SELECT nombre, email, avatar, fecha_registro FROM usuarios WHERE id = :id");
         $stmt->execute([':id' => $id]);
         return $stmt->fetch(PDO::FETCH_ASSOC);
     }
