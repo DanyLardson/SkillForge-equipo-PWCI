@@ -15,6 +15,18 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['crear_categoria'])) {
         exit;
     }
 }
+// Procesar la edición de categoría
+if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['editar_categoria'])) {
+    $id = $_POST['id'];
+    $nombre = $_POST['nombre'];
+    $descripcion = $_POST['descripcion'];
+    
+    if (!empty($nombre)) {
+        $modelo->editarCategoria($id, $nombre, $descripcion); 
+        header('Location: adminCategorias.php?success=editar');
+        exit;
+    }
+}
 
 //procesar eliminacion
 if (isset($_GET['eliminar'])) {
@@ -23,7 +35,8 @@ if (isset($_GET['eliminar'])) {
     exit;
 }
 
-$categorias = $modelo->obtenerCategorias();
+//si es admin, ve todas, si es instructor, solo las suyas.
+$categorias = ($_SESSION['usuario_rol'] === 'admin') ? $modelo->obtenerCategorias() : $modelo->obtenerCategorias($_SESSION['usuario_id']);
 ?>
 <!DOCTYPE html>
 <html lang="es">
@@ -72,7 +85,9 @@ $categorias = $modelo->obtenerCategorias();
         </div>
 
         <?php if (isset($_GET['success'])): ?>
-            <div class="alert alert-success">Categoría creada exitosamente.</div>
+            <div class="alert alert-success">
+                <?php echo ($_GET['success'] === 'editar') ? 'Categoría editada exitosamente.' : 'Categoría creada exitosamente.'; ?>
+            </div>
         <?php endif; ?>
 
         <div class="card border-0 shadow-sm">
@@ -96,6 +111,9 @@ $categorias = $modelo->obtenerCategorias();
                                     <td><span class="badge bg-primary"><?php echo htmlspecialchars($cat['nombre']); ?></span></td>
                                     <td class="text-muted small"><?php echo htmlspecialchars($cat['descripcion']); ?></td>
                                     <td>
+                                        <button class="btn btn-sm btn-outline-secondary me-1" onclick="editarCategoria(<?php echo $cat['id']; ?>, '<?php echo htmlspecialchars(addslashes($cat['nombre'])); ?>', '<?php echo htmlspecialchars(addslashes($cat['descripcion'])); ?>')">
+                                            <i class="fa-solid fa-pen"></i>
+                                        </button>
                                         <a href="adminCategorias.php?eliminar=<?php echo $cat['id']; ?>" class="btn btn-sm btn-outline-danger" onclick="return confirm('¿Eliminar categoría?');">
                                             <i class="fa-solid fa-trash"></i>
                                         </a>
@@ -138,6 +156,66 @@ $categorias = $modelo->obtenerCategorias();
         </div>
     </div>
 
+<!-- Modal para Editar Categoría -->
+    <div class="modal fade" id="modalEditarCategoria" tabindex="-1">
+        <div class="modal-dialog">
+            <div class="modal-content">
+                <form id="formEditarCategoria">
+                    <div class="modal-header bg-warning text-dark">
+                        <h5 class="modal-title">Editar Categoría</h5>
+                        <button type="button" class="btn-close" data-bs-dismiss="modal"></button>
+                    </div>
+                    <div class="modal-body">
+                        <input type="hidden" id="editCatId">
+                        <div class="mb-3">
+                            <label class="form-label fw-bold">Nombre</label>
+                            <input type="text" id="editCatNombre" class="form-control" required>
+                        </div>
+                        <div class="mb-3">
+                            <label class="form-label fw-bold">Descripción</label>
+                            <textarea id="editCatDescripcion" class="form-control" rows="3"></textarea>
+                        </div>
+                    </div>
+                    <div class="modal-footer">
+                        <button type="button" class="btn btn-secondary" data-bs-dismiss="modal">Cancelar</button>
+                        <button type="submit" class="btn btn-warning">Guardar Cambios</button>
+                    </div>
+                </form>
+            </div>
+        </div>
+    </div>
+
+<script>
+function editarCategoria(id, nombre, descripcion) {
+    document.getElementById('editCatId').value = id;
+    document.getElementById('editCatNombre').value = nombre;
+    document.getElementById('editCatDescripcion').value = descripcion;
+    new bootstrap.Modal(document.getElementById('modalEditarCategoria')).show();
+}
+
+document.getElementById('formEditarCategoria').addEventListener('submit', function(e) {
+    e.preventDefault();
+    const id = document.getElementById('editCatId').value;
+    const nombre = document.getElementById('editCatNombre').value;
+    const descripcion = document.getElementById('editCatDescripcion').value;
+
+    // Enviamos los datos por fetch para no recargar la página
+    const formData = new FormData();
+    formData.append('editar_categoria', 1);
+    formData.append('id', id);
+    formData.append('nombre', nombre);
+    formData.append('descripcion', descripcion);
+
+    fetch('adminCategorias.php', {
+        method: 'POST',
+        body: formData
+    })
+    .then(() => {
+        window.location.href = 'adminCategorias.php?success=editar';
+    })
+    .catch(err => alert('Error al editar'));
+});
+</script>
     <script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.2/dist/js/bootstrap.bundle.min.js"></script>
 </body>
 </html>

@@ -193,8 +193,13 @@ class Curso {
 
     //categorias
     //obtener todas las categoras
-    public function obtenerCategorias() {
-        $stmt = $this->db->query("SELECT * FROM categorias ORDER BY nombre ASC");
+    public function obtenerCategorias($creador_id = null) {
+        if ($creador_id) {
+            $stmt = $this->db->prepare("SELECT * FROM categorias WHERE creador_id = :creador_id ORDER BY nombre ASC");
+            $stmt->execute([':creador_id' => $creador_id]);
+        } else {
+            $stmt = $this->db->query("SELECT * FROM categorias ORDER BY nombre ASC");
+        }
         return $stmt->fetchAll(PDO::FETCH_ASSOC);
     }
 
@@ -309,6 +314,12 @@ class Curso {
             return true;
         }
         return false;
+    }
+
+    //editar categorias
+    public function editarCategoria($id, $nombre, $descripcion) {
+        $stmt = $this->db->prepare("UPDATE categorias SET nombre = :nombre, descripcion = :descripcion WHERE id = :id");
+        return $stmt->execute([':nombre' => $nombre, ':descripcion' => $descripcion, ':id' => $id]);
     }
 }
 ?>
