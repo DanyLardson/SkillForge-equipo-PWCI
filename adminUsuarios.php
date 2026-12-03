@@ -33,8 +33,18 @@ $usuarios = $modelo->obtenerTodosLosUsuarios();
                     <li class="nav-item"><a class="nav-link" href="adminReportes.php">Reportes</a></li>
                 </ul>
                 <div class="d-flex align-items-center">
-                    <span class="text-white me-3"><i class="fa-solid fa-user-shield me-1"></i> Administrador</span>
-                    <a href="logout.php" class="btn btn-sm btn-outline-light" onclick="return confirm('¿Estás seguro de que quieres cerrar sesión?');">Salir</a>
+                    <div class="dropdown">
+                        <a href="#" class="d-flex align-items-center text-white text-decoration-none dropdown-toggle" data-bs-toggle="dropdown">
+                            <i class="fa-solid fa-user-shield me-2"></i> Administrador
+                        </a>
+                        <ul class="dropdown-menu dropdown-menu-end">
+                            <li><a class="dropdown-item" href="index.php"><i class="fa-solid fa-home me-2"></i>Inicio</a></li>
+                            <li><a class="dropdown-item" href="kardex.php"><i class="fa-solid fa-book me-2"></i>Mi Kardex</a></li>
+                            <li><a class="dropdown-item" href="ventas.php"><i class="fa-solid fa-chart-line me-2"></i>Panel de Ventas</a></li>
+                            <li><hr class="dropdown-divider"></li>
+                            <li><a class="dropdown-item text-danger" href="logout.php" onclick="return confirm('¿Estás seguro de que quieres cerrar sesión?');"><i class="fa-solid fa-right-from-bracket me-2"></i>Cerrar Sesión</a></li>
+                        </ul>
+                    </div>
                 </div>
             </div>
         </div>

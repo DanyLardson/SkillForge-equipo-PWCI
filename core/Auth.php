@@ -11,10 +11,17 @@ class Auth {
             exit;
         }
 
-        //validar si el rol que se pidio es uno en especifico
+        //validar el rol
         if ($rolRequerido !== null) {
-            //bro te va a dejar si es el rol que se requiere o si eres el admin
-            if ($_SESSION['usuario_rol'] !== $rolRequerido && $_SESSION['usuario_rol'] !== 'admin') {
+            $rolUsuario = $_SESSION['usuario_rol'];
+
+            //si pide rol admin, dejamos pasar al Admin y al instructor.
+            if ($rolRequerido === 'admin' && ($rolUsuario === 'admin' || $rolUsuario === 'instructor')) {
+                return; // El instructor también es dueño de sus cursos.
+            }
+
+            //para cualquier otro rol, como instructor, validamos estrictamente.
+            if ($rolUsuario !== $rolRequerido) {
                 header('Location: index.php?error=sin_permisos');
                 exit;
             }

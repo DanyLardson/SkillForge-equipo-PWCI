@@ -135,7 +135,10 @@ class Curso {
 
       //obtener detalles de curso solo por la id
     public function obtenerPorId($id) {
-        $stmt = $this->db->prepare("SELECT c.*, u.nombre as instructor_nombre FROM cursos c LEFT JOIN usuarios u ON c.instructor_id = u.id WHERE c.id = :id AND c.activo = 1");
+        $stmt = $this->db->prepare("SELECT c.*, u.nombre as instructor_nombre, u.avatar as instructor_avatar 
+                                    FROM cursos c 
+                                    LEFT JOIN usuarios u ON c.instructor_id = u.id 
+                                    WHERE c.id = :id AND c.activo = 1");
         $stmt->execute([':id' => $id]);
         return $stmt->fetch();
     }

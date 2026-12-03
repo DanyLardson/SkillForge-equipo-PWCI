@@ -235,14 +235,13 @@ $categoriasReales = $modelo->obtenerCategorias();
                             <label class="form-label fw-semibold">Fecha de Nacimiento</label>
                             <input type="date" id="editFechaNac" class="form-control">
                         </div>
-                        <!-- CAMPO DE CONTRASEÑA (opcional) -->
+                
                         <div class="col-md-12 mb-3">
                             <label class="form-label fw-semibold">Cambiar Contraseña (dejar en blanco si no se desea)</label>
                             <input type="password" id="editPassword" class="form-control" placeholder="Nueva contraseña...">
                             <div class="form-text small">Min. 8 caracteres, 1 mayúscula, 1 número y 1 símbolo.</div>
                         </div>
                         
-                        <!-- CAMPO DE FOTO (URL) -->
                         <div class="col-md-12 mb-3">
                             <label class="form-label fw-semibold">URL de Foto de Perfil (Avatar)</label>
                             <input type="url" id="editAvatar" class="form-control" placeholder="Pega la URL de tu nueva foto aquí" value="<?php echo ($estudiante['avatar'] !== 'https://static.vecteezy.com/system/resources/previews/036/280/651/original/default-avatar-profile-icon-social-media-user-image-gray-avatar-icon-blank-profile-silhouette-illustration-vector.jpg') ? htmlspecialchars($estudiante['avatar']) : ''; ?>">

@@ -38,6 +38,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_SESSION['usuario_id'])) {
 
 $comentarios = $modelo->obtenerComentarios($id);
 $usuarioLogueado = isset($_SESSION['usuario_id']);
+$avatarPorDefecto = "https://static.vecteezy.com/system/resources/previews/036/280/651/original/default-avatar-profile-icon-social-media-user-image-gray-avatar-icon-blank-profile-silhouette-illustration-vector.jpg";
 ?>
 <!DOCTYPE html>
 <html lang="es">
@@ -197,7 +198,7 @@ $usuarioLogueado = isset($_SESSION['usuario_id']);
                         <div class="card mb-3 border-0 shadow-sm">
                             <div class="card-body">
                                 <div class="d-flex mb-2">
-                                    <img src="<?php echo !empty($comentario['usuario_avatar']) ? htmlspecialchars($comentario['usuario_avatar']) : 'https://static.vecteezy.com/system/resources/previews/036/280/651/original/default-avatar-profile-icon-social-media-user-image-gray-avatar-icon-blank-profile-silhouette-illustration-vector.jpg'; ?>" class="rounded-circle me-3" width="50" height="50" style="object-fit:cover;">
+                                    <img src="<?php echo !empty($comentario['usuario_avatar']) ? htmlspecialchars($comentario['usuario_avatar']) : $avatarPorDefecto; ?>" class="rounded-circle me-3" width="50" height="50" style="object-fit:cover;">
                                     <div>
                                         <h6 class="fw-bold mb-0"><?php echo htmlspecialchars($comentario['usuario_nombre']); ?></h6>
                                         <small class="text-muted"><?php echo date('d M Y', strtotime($comentario['fecha_creacion'])); ?></small>
@@ -207,13 +208,34 @@ $usuarioLogueado = isset($_SESSION['usuario_id']);
                                         <?php for ($i = $comentario['calificacion']; $i < 5; $i++): ?><i class="fa-regular fa-star"></i><?php endfor; ?>
                                     </div>
                                 </div>
-                                <p class="mb-0 text-muted"><?php echo htmlspecialchars($comentario['comentario']); ?></p>
+                                
+                                <?php if ($comentario['eliminado'] == 1): ?>
+                                    <div class="alert alert-secondary mb-0 mt-2">
+                                        <i class="fa-solid fa-ban me-2"></i>
+                                        <strong>Este comentario fue eliminado por el instructor.</strong><br>
+                                        <small><strong>Causa:</strong> <?php echo htmlspecialchars($comentario['razon_eliminacion']); ?></small>
+                                    </div>
+                                <?php else: ?>
+                                    <p class="mb-0 text-muted"><?php echo htmlspecialchars($comentario['comentario']); ?></p>
+
+                                    <?php if (isset($_SESSION['usuario_id']) && $_SESSION['usuario_id'] == $comentario['usuario_id']): ?>
+                                        <div class="text-end mt-2">
+                                            <button class="btn btn-sm btn-outline-secondary me-1" onclick="editarComentario(<?php echo $comentario['id']; ?>, '<?php echo htmlspecialchars(addslashes($comentario['comentario'])); ?>', <?php echo $comentario['calificacion']; ?>)">
+                                                <i class="fa-solid fa-pen"></i> Editar
+                                            </button>
+                                            <button class="btn btn-sm btn-outline-danger" onclick="eliminarComentario(<?php echo $comentario['id']; ?>)">
+                                                <i class="fa-solid fa-trash"></i> Eliminar
+                                            </button>
+                                        </div>
+                                    <?php endif; ?>
+                                <?php endif; ?>
                             </div>
                         </div>
                     <?php endforeach; ?>
                 <?php endif; ?>
             </div>
 
+            <!-- sidebar de compra -->
             <div class="col-lg-4">
                 <div class="card shadow border-0 sticky-top" style="top: 20px;">
                     <div class="card-body p-4">
@@ -235,7 +257,8 @@ $usuarioLogueado = isset($_SESSION['usuario_id']);
                         <hr>
                         <h6 class="fw-bold mb-3">Instructor:</h6>
                         <div class="d-flex align-items-center">
-                            <img src="<?php echo !empty($comentario['usuario_avatar']) ? htmlspecialchars($comentario['usuario_avatar']) : 'https://static.vecteezy.com/system/resources/previews/036/280/651/original/default-avatar-profile-icon-social-media-user-image-gray-avatar-icon-blank-profile-silhouette-illustration-vector.jpg'; ?>" class="rounded-circle me-3" width="50" height="50" style="object-fit:cover;">
+                            <!-- AQUÍ ESTÁ EL AVATAR DEL INSTRUCTOR CORREGIDO -->
+                            <img src="<?php echo !empty($cursoActual['instructor_avatar']) ? htmlspecialchars($cursoActual['instructor_avatar']) : $avatarPorDefecto; ?>" class="rounded-circle me-2" width="40" height="40" style="object-fit:cover;">
                             <div>
                                 <p class="fw-bold mb-0"><?php echo htmlspecialchars($cursoActual['instructor_nombre'] ?? 'Instructor'); ?></p>
                             </div>
@@ -252,56 +275,127 @@ $usuarioLogueado = isset($_SESSION['usuario_id']);
         </div>
     </footer>
 
+    <!-- MODAL PARA EDITAR COMENTARIO -->
+    <div class="modal fade" id="modalEditarComentario" tabindex="-1">
+        <div class="modal-dialog">
+            <div class="modal-content">
+                <form id="formEditarComentario">
+                    <div class="modal-header bg-warning text-dark">
+                        <h5 class="modal-title">Editar Comentario</h5>
+                        <button type="button" class="btn-close" data-bs-dismiss="modal"></button>
+                    </div>
+                    <div class="modal-body">
+                        <input type="hidden" id="editComentarioId">
+                        <div class="mb-3">
+                            <label class="fw-bold">Calificación</label>
+                            <select id="editCalificacion" class="form-select">
+                                <option value="5">5 Estrellas</option>
+                                <option value="4">4 Estrellas</option>
+                                <option value="3">3 Estrellas</option>
+                                <option value="2">2 Estrellas</option>
+                                <option value="1">1 Estrella</option>
+                            </select>
+                        </div>
+                        <div class="mb-3">
+                            <label class="fw-bold">Comentario</label>
+                            <textarea id="editTexto" class="form-control" rows="3" required></textarea>
+                        </div>
+                    </div>
+                    <div class="modal-footer">
+                        <button type="button" class="btn btn-secondary" data-bs-dismiss="modal">Cancelar</button>
+                        <button type="submit" class="btn btn-warning">Guardar Cambios</button>
+                    </div>
+                </form>
+            </div>
+        </div>
+    </div>
+
     <script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.2/dist/js/bootstrap.bundle.min.js"></script>
+    
     <script>
     function comprarCurso() {
-    const btn = document.getElementById('btnComprar');
-    const params = new URLSearchParams(window.location.search);
-    const cursoId = params.get('id');
-    const monto = <?php echo $cursoActual['precio']; ?>;
+        const btn = document.getElementById('btnComprar');
+        const params = new URLSearchParams(window.location.search);
+        const cursoId = params.get('id');
+        const monto = <?php echo $cursoActual['precio']; ?>;
 
-    if (!cursoId) {
-        alert("Error: No se identificó el curso.");
-        return;
+        if (!cursoId) {
+            alert("Error: No se identificó el curso.");
+            return;
+        }
+
+        btn.innerHTML = '<i class="fa-solid fa-spinner fa-spin me-2"></i> Conectando con PayPal...';
+        btn.disabled = true;
+
+        fetch('api/paypal.php', {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({ curso_id: cursoId, monto: monto })
+        })
+        .then(res => res.json().then(data => ({ status: res.status, body: data })))
+        .then(res => {
+            if (res.status === 201 && res.body.status === "CREATED") {
+                if (res.body.link_pago) {
+                    let formData = new FormData();
+                    formData.append('curso_id', cursoId);
+                    formData.append('monto', monto);
+
+                    fetch('api/inscripciones.php', {
+                        method: 'POST',
+                        body: formData
+                    }).then(() => {
+                        window.location.href = res.body.link_pago;
+                    });
+                } else {
+                    alert("Error: PayPal no devolvió el link de pago.");
+                    btn.innerHTML = '<i class="fa-brands fa-paypal me-2"></i> Comprar con PayPal';
+                    btn.disabled = false;
+                }
+            } else {
+                throw new Error(res.body.error || 'Error creando la orden de PayPal');
+            }
+        })
+        .catch(err => {
+            alert('❌ ' + err.message);
+            btn.innerHTML = '<i class="fa-brands fa-paypal me-2"></i> Comprar con PayPal';
+            btn.disabled = false;
+        });
     }
 
-    btn.innerHTML = '<i class="fa-solid fa-spinner fa-spin me-2"></i> Conectando con PayPal...';
-    btn.disabled = true;
+    function editarComentario(id, texto, calificacion) {
+        document.getElementById('editComentarioId').value = id;
+        document.getElementById('editTexto').value = texto;
+        document.getElementById('editCalificacion').value = calificacion;
+        new bootstrap.Modal(document.getElementById('modalEditarComentario')).show();
+    }
 
-    fetch('api/paypal.php', {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ curso_id: cursoId, monto: monto })
-    })
-    .then(res => res.json().then(data => ({ status: res.status, body: data })))
-    .then(res => {
-        if (res.status === 201 && res.body.status === "CREATED") {
-            if (res.body.link_pago) {
-                let formData = new FormData();
-                formData.append('curso_id', cursoId);
-                formData.append('monto', monto);
+    function eliminarComentario(id) {
+        if (!confirm('¿Estás seguro de eliminar tu comentario?')) return;
+        fetch('api/comentarios.php?id=' + id, { method: 'DELETE' })
+            .then(res => res.json())
+            .then(data => {
+                if (data.success) window.location.reload();
+                else alert('Error al eliminar');
+            });
+    }
 
-                fetch('api/inscripciones.php', {
-                    method: 'POST',
-                    body: formData
-                }).then(() => {
-                    window.location.href = res.body.link_pago;
-                });
-            } else {
-                alert("Error: PayPal no devolvió el link de pago.");
-                btn.innerHTML = '<i class="fa-brands fa-paypal me-2"></i> Comprar con PayPal';
-                btn.disabled = false;
-            }
-        } else {
-            throw new Error(res.body.error || 'Error creando la orden de PayPal');
-        }
-    })
-    .catch(err => {
-        alert('❌ ' + err.message);
-        btn.innerHTML = '<i class="fa-brands fa-paypal me-2"></i> Comprar con PayPal';
-        btn.disabled = false;
+    document.getElementById('formEditarComentario').addEventListener('submit', function(e) {
+        e.preventDefault();
+        const id = document.getElementById('editComentarioId').value;
+        const texto = document.getElementById('editTexto').value;
+        const calificacion = document.getElementById('editCalificacion').value;
+
+        fetch('api/comentarios.php', {
+            method: 'PUT',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({ id: id, comentario: texto, calificacion: calificacion })
+        })
+        .then(res => res.json())
+        .then(data => {
+            if (data.success) window.location.reload();
+            else alert('Error al editar');
+        });
     });
-}
     </script>
 </body>
 </html>

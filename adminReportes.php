@@ -46,8 +46,6 @@ foreach ($usuarios as $user) {
 }
 
 $tipoReporte = $_GET['tipo'] ?? 'instructor';
-$fechaDesde = $_GET['fechaDesde'] ?? null;
-$fechaHasta = $_GET['fechaHasta'] ?? null;
 $totalGananciasGlobal = array_sum(array_column($instructores, 'ganancias'));
 ?>
 <!DOCTYPE html>
@@ -59,7 +57,6 @@ $totalGananciasGlobal = array_sum(array_column($instructores, 'ganancias'));
     <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.2/dist/css/bootstrap.min.css" rel="stylesheet">
     <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.2/css/all.min.css">
     <link rel="stylesheet" href="css/style.css">
-    <link rel="stylesheet" href="css/adminReportes.css">
 </head>
 <body>
     <nav class="navbar navbar-expand-lg navbar-dark shadow-sm" style="background-color: #2c3e50;">
@@ -68,6 +65,9 @@ $totalGananciasGlobal = array_sum(array_column($instructores, 'ganancias'));
                 <i class="fa-solid fa-graduation-cap me-1" style="color: #e67e22;"></i>SkillForge
                 <span class="badge bg-danger ms-1">Admin</span>
             </a>
+            <button class="navbar-toggler" type="button" data-bs-toggle="collapse" data-bs-target="#navbarNav">
+                <span class="navbar-toggler-icon"></span>
+            </button>
             <div class="collapse navbar-collapse" id="navbarNav">
                 <ul class="navbar-nav mx-auto">
                     <li class="nav-item"><a class="nav-link" href="adminUsuarios.php">Usuarios</a></li>
@@ -76,8 +76,18 @@ $totalGananciasGlobal = array_sum(array_column($instructores, 'ganancias'));
                     <li class="nav-item"><a class="nav-link active" href="adminReportes.php">Reportes</a></li>
                 </ul>
                 <div class="d-flex align-items-center">
-                    <span class="text-white me-3"><i class="fa-solid fa-user-shield me-1"></i> Administrador</span>
-                    <a href="index.php" class="btn btn-sm btn-outline-light" onclick="return confirm('¿Cerrar sesión?');">Salir</a>
+                    <div class="dropdown">
+                        <a href="#" class="d-flex align-items-center text-white text-decoration-none dropdown-toggle" data-bs-toggle="dropdown">
+                            <i class="fa-solid fa-user-shield me-2"></i> Administrador
+                        </a>
+                        <ul class="dropdown-menu dropdown-menu-end">
+                            <li><a class="dropdown-item" href="index.php"><i class="fa-solid fa-home me-2"></i>Inicio</a></li>
+                            <li><a class="dropdown-item" href="kardex.php"><i class="fa-solid fa-book me-2"></i>Mi Kardex</a></li>
+                            <li><a class="dropdown-item" href="ventas.php"><i class="fa-solid fa-chart-line me-2"></i>Panel de Ventas</a></li>
+                            <li><hr class="dropdown-divider"></li>
+                            <li><a class="dropdown-item text-danger" href="logout.php" onclick="return confirm('¿Cerrar sesión?');"><i class="fa-solid fa-right-from-bracket me-2"></i>Cerrar Sesión</a></li>
+                        </ul>
+                    </div>
                 </div>
             </div>
         </div>
