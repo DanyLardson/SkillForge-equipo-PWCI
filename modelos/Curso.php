@@ -271,6 +271,22 @@ class Curso {
         $stmt->execute([':curso_id' => $curso_id]);
         return $stmt->fetchAll(PDO::FETCH_ASSOC);
     }
+    // editar nombre y video de un nivel
+public function editarNivel($nivel_id, $curso_id, $titulo, $video_url) {
+    $stmt = $this->db->prepare(
+        "UPDATE niveles 
+         SET titulo = :titulo, video_url = :video_url 
+         WHERE id = :nivel_id AND curso_id = :curso_id"
+    );
+
+    return $stmt->execute([
+        ':titulo' => $titulo,
+        ':video_url' => $video_url,
+        ':nivel_id' => $nivel_id,
+        ':curso_id' => $curso_id
+    ]);
+    }
+    
     public function obtenerProgresoAlumno($usuario_id, $curso_id) {
         //devuelve un arreglo con los ids de los cursos completaods
         $query = "SELECT p.nivel_id 

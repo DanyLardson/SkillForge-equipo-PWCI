@@ -24,6 +24,40 @@ if (!$cursoActual) {
     die("El curso solicitado no existe o no está disponible.");
 }
 
+// Obtener las categorías disponibles para editar el curso
+$categorias = $modelo->obtenerCategorias();
+
+// Editar un nivel (solo el instructor dueño del curso)
+if ($_SERVER['REQUEST_METHOD'] === 'POST' && ($_POST['accion'] ?? '') === 'editar_nivel') {
+    if (
+        !isset($_SESSION['usuario_id'], $_SESSION['usuario_rol']) ||
+        $_SESSION['usuario_rol'] !== 'instructor' ||
+        $_SESSION['usuario_id'] != $cursoActual['instructor_id']
+    ) {
+        die("No tienes permiso para editar este nivel.");
+    }
+
+    $nivel_id = (int)($_POST['nivel_id'] ?? 0);
+    $titulo = trim($_POST['titulo'] ?? '');
+    $video_url = trim($_POST['video_url'] ?? '');
+
+    if ($nivel_id <= 0 || $titulo === '' || !filter_var($video_url, FILTER_VALIDATE_URL)) {
+        die("Verifica que el título y la URL del video sean válidos.");
+    }
+
+    $host = strtolower(parse_url($video_url, PHP_URL_HOST) ?? '');
+    if (!in_array($host, ['youtube.com', 'www.youtube.com', 'youtu.be', 'm.youtube.com'], true)) {
+        die("El enlace debe pertenecer a YouTube.");
+    }
+
+    if (!$modelo->editarNivel($nivel_id, $id, $titulo, $video_url)) {
+        die("No se pudo actualizar el nivel. Inténtalo de nuevo.");
+    }
+
+    header("Location: detallesCurso.php?id=" . $id . "&nivel_actualizado=1");
+    exit;
+}
+
 //guardar comentario si se envia el formulario
 if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_SESSION['usuario_id'])) {
     $comentario = $_POST['comentario'] ?? '';
@@ -74,6 +108,58 @@ $avatarPorDefecto = "https://static.vecteezy.com/system/resources/previews/036/2
                 <span class="badge bg-primary mb-2"><?php echo htmlspecialchars($cursoActual['categoria']); ?></span>
                 <h1 class="fw-bold mb-3"><?php echo htmlspecialchars($cursoActual['titulo']); ?></h1>
                 
+                <?php if (isset($_SESSION['usuario_id']) && $_SESSION['usuario_id'] == $cursoActual['instructor_id']): ?>
+    <button class="btn btn-outline-secondary btn-sm mb-3" data-bs-toggle="modal" data-bs-target="#modalEditarCurso">
+        <i class="fa-solid fa-pen me-1"></i> Editar Curso
+    </button>
+    
+    <!-- Modal Editar Curso -->
+    <div class="modal fade" id="modalEditarCurso" tabindex="-1">
+        <div class="modal-dialog">
+            <div class="modal-content">
+                <form id="formEditarCurso">
+                    <div class="modal-header bg-warning text-dark">
+                        <h5 class="modal-title">Editar Curso</h5>
+                        <button type="button" class="btn-close" data-bs-dismiss="modal"></button>
+                    </div>
+                    <div class="modal-body">
+                        <input type="hidden" id="editCursoId" value="<?php echo $id; ?>">
+                        <div class="mb-3">
+                            <label class="fw-bold">Título</label>
+                            <input type="text" id="editCursoTitulo" class="form-control" value="<?php echo htmlspecialchars($cursoActual['titulo']); ?>" required>
+                        </div>
+                        <div class="mb-3">
+                            <label class="fw-bold">Descripción</label>
+                            <textarea id="editCursoDesc" class="form-control" rows="3" required><?php echo htmlspecialchars($cursoActual['descripcion']); ?></textarea>
+                        </div>
+                        <div class="mb-3">
+                            <label class="fw-bold">Precio</label>
+                            <input type="number" id="editCursoPrecio" class="form-control" step="0.01" value="<?php echo $cursoActual['precio']; ?>" required>
+                        </div>
+                        <div class="mb-3">
+                            <label class="fw-bold">Categoría</label>
+                            <select id="editCursoCategoria" class="form-select" required>
+                                <?php foreach ($categorias as $categoria): ?>
+                                    <option value="<?php echo htmlspecialchars($categoria['nombre']); ?>" <?php echo ($cursoActual['categoria'] === $categoria['nombre']) ? 'selected' : ''; ?>>
+                                        <?php echo htmlspecialchars($categoria['nombre']); ?>
+                                    </option>
+                                <?php endforeach; ?>
+                            </select>
+                        </div>
+                        <div class="mb-3">
+                            <label class="fw-bold">URL de la Imagen</label>
+                            <input type="url" id="editCursoImg" class="form-control" value="<?php echo htmlspecialchars($cursoActual['imagen']); ?>" required>
+                        </div>
+                    </div>
+                    <div class="modal-footer">
+                        <button type="button" class="btn btn-secondary" data-bs-dismiss="modal">Cancelar</button>
+                        <button type="submit" class="btn btn-warning">Guardar Cambios</button>
+                    </div>
+                </form>
+            </div>
+        </div>
+    </div>
+<?php endif; ?>
                 <!-- boton para agregar niveles, solo visible para el instructor dueño del curso -->
                 <?php if (isset($_SESSION['usuario_id']) && ($_SESSION['usuario_id'] == $cursoActual['instructor_id'])): ?>
                     <div class="mb-4">
@@ -96,6 +182,10 @@ $avatarPorDefecto = "https://static.vecteezy.com/system/resources/previews/036/2
                     <div class="alert alert-success mt-4">Nivel agregado correctamente</div>
                 <?php endif; ?>
 
+                <?php if (isset($_GET['nivel_actualizado'])): ?>
+                    <div class="alert alert-success mt-3">Nivel actualizado correctamente.</div>
+                <?php endif; ?>
+
                 <h4 class="fw-bold mt-5 mb-3">Contenido del curso</h4>
                 <?php 
                 $niveles = $modelo->obtenerNiveles($id);
@@ -105,12 +195,17 @@ $avatarPorDefecto = "https://static.vecteezy.com/system/resources/previews/036/2
                     <p class="text-muted">El instructor aun no ha subido niveles para este curso.</p>
                 <?php else: ?>
                     <div class="accordion" id="accordionNiveles">
-                        <?php foreach ($niveles as $nivel): 
+                        <?php foreach ($niveles as $nivel):
                             $completado = in_array($nivel['id'], $progresoAlumno);
+                            $esInstructorDueno = isset($_SESSION['usuario_id'], $_SESSION['usuario_rol'])
+                                && $_SESSION['usuario_rol'] === 'instructor'
+                                && $_SESSION['usuario_id'] == $cursoActual['instructor_id'];
                         ?>
                             <div class="accordion-item">
-                                <h2 class="accordion-header">
-                                    <button class="accordion-button collapsed fw-bold" type="button" data-bs-toggle="collapse" data-bs-target="#nivel<?php echo $nivel['id']; ?>">
+                                <h2 class="accordion-header d-flex align-items-center">
+                                    <button class="accordion-button collapsed fw-bold" type="button"
+                                            data-bs-toggle="collapse"
+                                            data-bs-target="#nivel<?php echo $nivel['id']; ?>">
                                         <?php if ($completado): ?>
                                             <i class="fa-solid fa-circle-check text-success me-2"></i>
                                         <?php else: ?>
@@ -118,12 +213,21 @@ $avatarPorDefecto = "https://static.vecteezy.com/system/resources/previews/036/2
                                         <?php endif; ?>
                                         Nivel <?php echo $nivel['orden']; ?>: <?php echo htmlspecialchars($nivel['titulo']); ?>
                                     </button>
+
+                                    <?php if ($esInstructorDueno): ?>
+                                        <button type="button" class="btn btn-outline-primary btn-sm ms-2 me-3 text-nowrap"
+                                                data-bs-toggle="modal"
+                                                data-bs-target="#editarNivel<?php echo $nivel['id']; ?>">
+                                            <i class="fa-solid fa-pen"></i> Editar
+                                        </button>
+                                    <?php endif; ?>
                                 </h2>
+
                                 <div id="nivel<?php echo $nivel['id']; ?>" class="accordion-collapse collapse" data-bs-parent="#accordionNiveles">
                                     <div class="accordion-body">
                                         <?php if ($yaInscrito): ?>
                                             <div class="ratio ratio-16x9 mb-3">
-                                                <?php 
+                                                <?php
                                                     $video_url = $nivel['video_url'];
                                                     if (strpos($video_url, 'youtube.com/watch?v=') !== false) {
                                                         $video_id = explode('v=', $video_url)[1];
@@ -137,7 +241,7 @@ $avatarPorDefecto = "https://static.vecteezy.com/system/resources/previews/036/2
                                                 ?>
                                                 <iframe src="<?php echo htmlspecialchars($video_url); ?>" allowfullscreen></iframe>
                                             </div>
-                                            
+
                                             <?php if (!$completado && $_SESSION['usuario_id'] != $cursoActual['instructor_id']): ?>
                                                 <form method="POST" action="marcar_nivel.php">
                                                     <input type="hidden" name="curso_id" value="<?php echo $id; ?>">
@@ -147,13 +251,44 @@ $avatarPorDefecto = "https://static.vecteezy.com/system/resources/previews/036/2
                                             <?php elseif ($completado): ?>
                                                 <p class="text-success small mb-0"><i class="fa-solid fa-check"></i> Nivel completado (Ya puedes ver el video las veces que quieras)</p>
                                             <?php endif; ?>
-                                            
                                         <?php else: ?>
                                             <p class="text-muted mb-0">Compra el curso para ver este video y acceder al contenido.</p>
                                         <?php endif; ?>
                                     </div>
                                 </div>
                             </div>
+
+                            <?php if ($esInstructorDueno): ?>
+                                <!-- Modal independiente para editar este nivel -->
+                                <div class="modal fade" id="editarNivel<?php echo $nivel['id']; ?>" tabindex="-1" aria-hidden="true">
+                                    <div class="modal-dialog">
+                                        <div class="modal-content">
+                                            <form method="POST" action="detallesCurso.php?id=<?php echo $id; ?>">
+                                                <div class="modal-header">
+                                                    <h5 class="modal-title">Editar nivel <?php echo $nivel['orden']; ?></h5>
+                                                    <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Cerrar"></button>
+                                                </div>
+                                                <div class="modal-body">
+                                                    <input type="hidden" name="accion" value="editar_nivel">
+                                                    <input type="hidden" name="nivel_id" value="<?php echo $nivel['id']; ?>">
+                                                    <div class="mb-3">
+                                                        <label class="form-label">Título del nivel</label>
+                                                        <input type="text" name="titulo" class="form-control" value="<?php echo htmlspecialchars($nivel['titulo'], ENT_QUOTES, 'UTF-8'); ?>" required>
+                                                    </div>
+                                                    <div class="mb-3">
+                                                        <label class="form-label">Enlace de YouTube</label>
+                                                        <input type="url" name="video_url" class="form-control" value="<?php echo htmlspecialchars($nivel['video_url'], ENT_QUOTES, 'UTF-8'); ?>" required>
+                                                    </div>
+                                                </div>
+                                                <div class="modal-footer">
+                                                    <button type="button" class="btn btn-secondary" data-bs-dismiss="modal">Cancelar</button>
+                                                    <button type="submit" class="btn btn-primary">Guardar cambios</button>
+                                                </div>
+                                            </form>
+                                        </div>
+                                    </div>
+                                </div>
+                            <?php endif; ?>
                         <?php endforeach; ?>
                     </div>
                 <?php endif; ?>
@@ -257,7 +392,7 @@ $avatarPorDefecto = "https://static.vecteezy.com/system/resources/previews/036/2
                         <hr>
                         <h6 class="fw-bold mb-3">Instructor:</h6>
                         <div class="d-flex align-items-center">
-                            <!-- AQUÍ ESTÁ EL AVATAR DEL INSTRUCTOR CORREGIDO -->
+                            
                             <img src="<?php echo !empty($cursoActual['instructor_avatar']) ? htmlspecialchars($cursoActual['instructor_avatar']) : $avatarPorDefecto; ?>" class="rounded-circle me-2" width="40" height="40" style="object-fit:cover;">
                             <div>
                                 <p class="fw-bold mb-0"><?php echo htmlspecialchars($cursoActual['instructor_nombre'] ?? 'Instructor'); ?></p>
@@ -311,7 +446,31 @@ $avatarPorDefecto = "https://static.vecteezy.com/system/resources/previews/036/2
     </div>
 
     <script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.2/dist/js/bootstrap.bundle.min.js"></script>
+    <script>
+document.getElementById('formEditarCurso')?.addEventListener('submit', function(e) {
+    e.preventDefault();
+    const id = document.getElementById('editCursoId').value;
     
+    //capturamos todos los campos
+    const datos = {
+        titulo: document.getElementById('editCursoTitulo').value,
+        descripcion: document.getElementById('editCursoDesc').value,
+        precio: document.getElementById('editCursoPrecio').value,
+        categoria: document.getElementById('editCursoCategoria').value,
+        imagen: document.getElementById('editCursoImg').value 
+    };
+    
+    fetch('api/cursos.php?id=' + id, {
+        method: 'PUT',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify(datos)
+    })
+    .then(res => {
+        if (res.ok) { alert('Curso actualizado'); window.location.reload(); }
+        else alert('Error al actualizar');
+    });
+});
+</script>
     <script>
     function comprarCurso() {
         const btn = document.getElementById('btnComprar');
