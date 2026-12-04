@@ -1,6 +1,6 @@
 <?php
 require_once 'core/Auth.php';
-Auth::check('instructor'); 
+Auth::check('admin');
 
 require_once 'modelos/Curso.php';
 
