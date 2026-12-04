@@ -87,7 +87,10 @@ document.addEventListener("DOMContentLoaded", function() {
             nombre: document.getElementById('nombre').value,
             email: document.getElementById('emailReg').value,
             password: document.getElementById('passReg').value,
-            rol: document.querySelector('input[name="rol"]:checked').value
+            rol: document.querySelector('input[name="rol"]:checked').value,
+            genero: document.getElementById('genero').value,
+            fechaNac: document.getElementById('fechaNac').value,
+            avatar: 'https://static.vecteezy.com/system/resources/previews/036/280/651/original/default-avatar-profile-icon-social-media-user-image-gray-avatar-icon-blank-profile-silhouette-illustration-vector.jpg'
         };
 
         fetch('api/registro.php', {

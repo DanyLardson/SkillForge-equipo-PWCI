@@ -17,6 +17,18 @@ if ($_SERVER['REQUEST_METHOD'] !== 'POST') {
 }
 
 $data = json_decode(file_get_contents("php://input"), true);
+if (
+    !is_array($data) ||
+    empty($data['nombre']) ||
+    empty($data['email']) ||
+    empty($data['password']) ||
+    empty($data['genero']) ||
+    empty($data['fechaNac'])
+) {
+    http_response_code(400);
+    echo json_encode(["error" => "Faltan datos obligatorios, incluyendo género y fecha de nacimiento"]);
+    exit;
+}
 
 
 if (empty($data['nombre']) || empty($data['email']) || empty($data['password'])) {
@@ -41,13 +53,16 @@ try {
     
     $passwordHash = password_hash($data['password'], PASSWORD_DEFAULT);
 
-    //usuario registrado pa la BD
-    $stmt = $db->prepare("INSERT INTO usuarios (nombre, email, password, rol) VALUES (:nombre, :email, :password, :rol)");
+   //usuario registrado pa la BD 
+    $stmt = $db->prepare("INSERT INTO usuarios (nombre, email, password, rol, genero, fecha_nacimiento, avatar) VALUES (:nombre, :email, :password, :rol, :genero, :fecha_nac, :avatar)");
     $stmt->execute([
         ':nombre' => $data['nombre'],
         ':email' => $data['email'],
         ':password' => $passwordHash,
-        ':rol' => $data['rol'] ?? 'estudiante'
+        ':rol' => $data['rol'] ?? 'estudiante',
+        ':genero' => $data['genero'] ?? null,
+        ':fecha_nac' => $data['fechaNac'] ?? null, 
+        ':avatar' => 'https://static.vecteezy.com/system/resources/previews/036/280/651/original/default-avatar-profile-icon-social-media-user-image-gray-avatar-icon-blank-profile-silhouette-illustration-vector.jpg'
     ]);
 
     http_response_code(201);
