@@ -6,28 +6,37 @@ $id = isset($_GET['id']) ? (int)$_GET['id'] : 0;
 $modelo = new Curso();
 $cursoActual = $modelo->obtenerPorId($id);
 
+//validar que el curso exista
+if (!$cursoActual) {
+    die("El curso solicitado no existe o no está disponible.");
+}
+
+//para saber si eres el dueño
+$esCreador = isset($_SESSION['usuario_id']) &&
+             (int)$_SESSION['usuario_id'] === (int)$cursoActual['instructor_id'];
+
 //validar si el usuario ya compro el curso
 $yaInscrito = false;
 if (isset($_SESSION['usuario_id'])) {
     require_once 'config/Database.php';
     $database = new Database();
     $db = $database->connect();
-    
+
     $check = $db->prepare("SELECT id FROM inscripciones WHERE usuario_id = :u AND curso_id = :c");
-    $check->execute([':u' => $_SESSION['usuario_id'], ':c' => $id]);
+    $check->execute([
+        ':u' => $_SESSION['usuario_id'],
+        ':c' => $id
+    ]);
+
     if ($check->fetch()) {
         $yaInscrito = true;
     }
 }
 
-if (!$cursoActual) {
-    die("El curso solicitado no existe o no está disponible.");
-}
-
-// Obtener las categorías disponibles para editar el curso
+//obtener las categorias disponibles para editar el curso
 $categorias = $modelo->obtenerCategorias();
 
-// Editar un nivel (solo el instructor dueño del curso)
+//editar un nivel, solo el instructor dueño del curso
 if ($_SERVER['REQUEST_METHOD'] === 'POST' && ($_POST['accion'] ?? '') === 'editar_nivel') {
     if (
         !isset($_SESSION['usuario_id'], $_SESSION['usuario_rol']) ||
@@ -58,11 +67,11 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && ($_POST['accion'] ?? '') === 'edita
     exit;
 }
 
-//guardar comentario si se envia el formulario
+//guardar comentario si se envía el formulario
 if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_SESSION['usuario_id'])) {
     $comentario = $_POST['comentario'] ?? '';
     $calificacion = $_POST['calificacion'] ?? 5;
-    
+
     if (!empty($comentario)) {
         $modelo->guardarComentario($id, $_SESSION['usuario_id'], $comentario, $calificacion);
         header("Location: detallesCurso.php?id=" . $id . "&success=1");
@@ -113,7 +122,7 @@ $avatarPorDefecto = "https://static.vecteezy.com/system/resources/previews/036/2
         <i class="fa-solid fa-pen me-1"></i> Editar Curso
     </button>
     
-    <!-- Modal Editar Curso -->
+    <!-- modal para editar el curso -->
     <div class="modal fade" id="modalEditarCurso" tabindex="-1">
         <div class="modal-dialog">
             <div class="modal-content">
@@ -225,7 +234,7 @@ $avatarPorDefecto = "https://static.vecteezy.com/system/resources/previews/036/2
 
                                 <div id="nivel<?php echo $nivel['id']; ?>" class="accordion-collapse collapse" data-bs-parent="#accordionNiveles">
                                     <div class="accordion-body">
-                                        <?php if ($yaInscrito): ?>
+                                        <?php if ($yaInscrito || $esInstructorDueno): ?>
                                             <div class="ratio ratio-16x9 mb-3">
                                                 <?php
                                                     $video_url = $nivel['video_url'];
@@ -242,14 +251,28 @@ $avatarPorDefecto = "https://static.vecteezy.com/system/resources/previews/036/2
                                                 <iframe src="<?php echo htmlspecialchars($video_url); ?>" allowfullscreen></iframe>
                                             </div>
 
-                                            <?php if (!$completado && $_SESSION['usuario_id'] != $cursoActual['instructor_id']): ?>
-                                                <form method="POST" action="marcar_nivel.php">
-                                                    <input type="hidden" name="curso_id" value="<?php echo $id; ?>">
-                                                    <input type="hidden" name="nivel_id" value="<?php echo $nivel['id']; ?>">
-                                                    <button type="submit" class="btn btn-sm btn-success">Marcar como completado</button>
-                                                </form>
-                                            <?php elseif ($completado): ?>
-                                                <p class="text-success small mb-0"><i class="fa-solid fa-check"></i> Nivel completado (Ya puedes ver el video las veces que quieras)</p>
+                                            <?php if ($esInstructorDueno): ?>
+
+                                                <p class="text-success small mb-0">
+                                                    <i class="fa-solid fa-check"></i>
+                                                    Como creador del curso, puedes ver este video cuando quieras.
+                                                </p>
+
+                                            <?php elseif (!$completado): ?>
+
+                                            <form method="POST" action="marcar_nivel.php">
+                                                <input type="hidden" name="curso_id" value="<?php echo $id; ?>">
+                                                <input type="hidden" name="nivel_id" value="<?php echo $nivel['id']; ?>">
+                                                <button type="submit" class="btn btn-sm btn-success">Marcar como completado</button>
+                                            </form>
+
+                                            <?php else: ?>
+
+                                                <p class="text-success small mb-0">
+                                                <i class="fa-solid fa-check"></i>
+                                                Nivel completado (Ya puedes ver el video las veces que quieras)
+                                                </p>
+
                                             <?php endif; ?>
                                         <?php else: ?>
                                             <p class="text-muted mb-0">Compra el curso para ver este video y acceder al contenido.</p>
@@ -376,17 +399,29 @@ $avatarPorDefecto = "https://static.vecteezy.com/system/resources/previews/036/2
                     <div class="card-body p-4">
                         <h2 class="fw-bold mb-3" style="color: #16a085;">$<?php echo number_format($cursoActual['precio'], 2); ?></h2>
                         
-                        <?php if ($yaInscrito): ?>
+                        <?php if ($esCreador): ?>
+
+                            <div class="alert alert-info text-center mb-2">
+                                <i class="fa-solid fa-chalkboard-user me-2"></i>
+                                Este es tu curso
+                            </div>
+
+                        <?php elseif ($yaInscrito): ?>
+
                             <button class="btn btn-success w-100 py-2 fw-bold mb-2" disabled>
                                 <i class="fa-solid fa-check-circle me-2"></i> Ya estás inscrito
                             </button>
+
                             <a href="kardex.php" class="btn btn-outline-primary w-100 py-2 fw-bold">
                                 <i class="fa-solid fa-book me-2"></i> Ir a mi Kardex
                             </a>
+
                         <?php else: ?>
+
                             <button id="btnComprar" class="btn text-white w-100 py-2 fw-bold mb-2" style="background-color: #e67e22;" onclick="comprarCurso()">
                                 <i class="fa-brands fa-paypal me-2"></i> Comprar con PayPal
                             </button>
+
                         <?php endif; ?>
 
                         <hr>
@@ -410,7 +445,7 @@ $avatarPorDefecto = "https://static.vecteezy.com/system/resources/previews/036/2
         </div>
     </footer>
 
-    <!-- MODAL PARA EDITAR COMENTARIO -->
+    <!-- modal para editar el comentario -->
     <div class="modal fade" id="modalEditarComentario" tabindex="-1">
         <div class="modal-dialog">
             <div class="modal-content">

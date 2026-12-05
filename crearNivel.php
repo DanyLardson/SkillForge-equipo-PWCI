@@ -1,24 +1,24 @@
 <?php
 session_start();
 require_once 'core/Auth.php';
-Auth::check('instructor'); 
+Auth::check('admin');
 require_once 'modelos/Curso.php';
 
 $modelo = new Curso();
 
-// Tomamos el ID del curso de la URL
+//tomamos el ID del curso de la URL
 $curso_id = isset($_GET['curso_id']) ? (int)$_GET['curso_id'] : 0;
 
-// Si no hay ID, lo regresamos al inicio
+//si no hay ID, lo regresamos al inicio
 if ($curso_id === 0) {
     header("Location: index.php");
     exit;
 }
 
-// Obtenemos la info del curso para mostrar su nombre
+//obtenemos la info del curso para mostrar su nombre
 $curso = $modelo->obtenerPorId($curso_id);
 
-// Si se envía el formulario
+//si se envia el formulario
 if ($_SERVER['REQUEST_METHOD'] === 'POST') {
     $titulo = $_POST['titulo'];
     $video_url = $_POST['video_url'];

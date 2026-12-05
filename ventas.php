@@ -4,10 +4,10 @@ Auth::check('admin');
 
 require_once 'modelos/Curso.php';
 
-$modelo = new Curso(); // PRIMERO creamos el modelo
+$modelo = new Curso(); //PRIMERO creamos el modelo
 $instructor_id = $_SESSION['usuario_id'];
 
-// AHORA sí, traemos el usuario
+//AHORA si, traemos el usuario
 $usuarioReal = $modelo->obtenerUsuario($instructor_id);
 $instructor = [
     "nombre" => $usuarioReal['nombre'],
@@ -65,7 +65,7 @@ $categoriasReales = $modelo->obtenerCategorias();
 
     <div class="container my-5">
         <h2 class="fw-bold mb-4">Panel de Ventas</h2>
-        <!-- (El resto del HTML de ventas se queda igual, solo asegúrate de no borrarlo) -->
+        
         <div class="row g-3 mb-4">
             <div class="col-md-4"><div class="card border-0 shadow-sm text-white" style="background-color: #16a085;"><div class="card-body"><h6 class="text-uppercase mb-1">Total de Ingresos</h6><h2 class="fw-bold mb-0">$<?php echo number_format($totalIngresos, 2); ?></h2></div></div></div>
             <div class="col-md-4"><div class="card border-0 shadow-sm text-white" style="background-color: #e67e22;"><div class="card-body"><h6 class="text-uppercase mb-1">Alumnos Inscritos</h6><h2 class="fw-bold mb-0"><?php echo $totalAlumnos; ?></h2></div></div></div>
@@ -121,7 +121,20 @@ $categoriasReales = $modelo->obtenerCategorias();
                                         <td><span class="badge bg-primary"><?php echo htmlspecialchars($curso['categoria']); ?></span></td>
                                         <td><?php echo $curso['alumnos'] ?? 0; ?></td>
                                         <td class="fw-bold" style="color: #16a085;">$<?php echo number_format($curso['ingresos'] ?? 0, 2); ?></td>
-                                        <td><a href="detallesCurso.php?id=<?php echo $curso['id']; ?>" class="btn btn-sm btn-outline-secondary">Ver Curso</a></td>
+                                        <td>
+                                            <?php if ((int)$curso['activo'] === 1): ?>
+                                                <a href="detallesCurso.php?id=<?php echo $curso['id']; ?>" class="btn btn-sm btn-outline-secondary">
+                                                    Ver Curso
+                                                </a>
+
+                                            <button type="button" class="btn btn-sm btn-outline-danger"
+                                                    onclick="darDeBajaCurso(<?php echo (int)$curso['id']; ?>)">
+                                                Dar de baja
+                                            </button>
+                                            <?php else: ?>
+                                                <span class="badge bg-secondary">Dado de baja</span>
+                                            <?php endif; ?>
+                                        </td>
                                     </tr>
                                 <?php endforeach; ?>
                             <?php endif; ?>
@@ -135,5 +148,29 @@ $categoriasReales = $modelo->obtenerCategorias();
         </div>
     </div>
     <script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.2/dist/js/bootstrap.bundle.min.js"></script>
+    <script>
+        function darDeBajaCurso(id) {
+            if (!confirm('¿Estás seguro de dar de baja este curso? Ya no aparecerá en las búsquedas, pero se conservarán sus registros e inscripciones.')) {
+                return;
+            }
+
+            fetch('api/cursos.php?id=' + id, {
+                method: 'DELETE'
+            })
+            .then(async response => {
+                const data = await response.json();
+
+                if (!response.ok) {
+                    throw new Error(data.error || 'No se pudo dar de baja el curso.');
+                }
+
+                alert(data.mensaje);
+                window.location.reload();
+            })
+            .catch(error => {
+                alert(error.message);
+            });
+        }
+    </script>
 </body>
 </html>

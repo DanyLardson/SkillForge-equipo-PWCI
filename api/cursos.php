@@ -135,27 +135,43 @@ switch ($metodo) {
         echo json_encode(["mensaje" => "curso actualizado correctamente"]);
         break;
 
-    case 'DELETE':
+     case 'DELETE':
         if (!$id) {
             http_response_code(400);
             echo json_encode(["error" => "se requiere un ID en la URL", "codigo" => 400]);
             exit;
         }
-        //baja lgica
-        $stmt = $db->prepare("UPDATE cursos SET activo = 0 WHERE id = :id");
-        $stmt->execute([':id' => $id]);
-        
-        if ($stmt->rowCount() > 0) {
-            http_response_code(200);
-            echo json_encode(["mensaje" => "curso dado de baja exitosamente"]);
-        } else {
+
+        //verifica que el curso exista y pertenezca al usuario
+        $check = $db->prepare("SELECT id, instructor_id, activo FROM cursos WHERE id = :id");
+        $check->execute([':id' => $id]);
+        $curso = $check->fetch(PDO::FETCH_ASSOC);
+
+        if (!$curso) {
             http_response_code(404);
             echo json_encode(["error" => "curso no encontrado", "codigo" => 404]);
+            exit;
         }
-        break;
 
-    default:
-        http_response_code(405);
-        echo json_encode(["error" => "metodo no permitido", "codigo" => 405]);
+        //verifica que el usuario sea el creador del curso
+        if ((int)$curso['instructor_id'] !== (int)$_SESSION['usuario_id']) {
+            http_response_code(403);
+            echo json_encode(["error" => "No tienes permiso para dar de baja este curso", "codigo" => 403]);
+            exit;
+        }
+
+        //evita dar de baja un curso que ya está inactivo
+        if ((int)$curso['activo'] === 0) {
+            http_response_code(400);
+            echo json_encode(["error" => "El curso ya está dado de baja", "codigo" => 400]);
+            exit;
+        }
+
+        //baja logica del curso
+        $stmt = $db->prepare("UPDATE cursos SET activo = 0 WHERE id = :id");
+        $stmt->execute([':id' => $id]);
+
+        http_response_code(200);
+        echo json_encode(["mensaje" => "Curso dado de baja exitosamente"]);
         break;
 }

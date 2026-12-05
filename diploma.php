@@ -10,13 +10,23 @@ $db = $database->connect();
 $curso_id = $_GET['curso'] ?? null;
 $usuario_id = $_SESSION['usuario_id'];
 
-// Validar que se pase un curso
+//validar que se pase un curso
 if (!$curso_id) {
     die("Error: No se especificó un curso para el diploma.");
 }
 
-// Consultar si el alumno está inscrito y si ya terminó
-$query = "SELECT c.titulo, c.descripcion, i.fecha_inscripcion, i.estatus as estado_inscripcion, u.nombre as alumno_nombre, u.email as alumno_email, inst.nombre as instructor_nombre
+//consultar si el alumno esta inscrito y si ya termino
+$query = "SELECT c.titulo, c.descripcion, i.fecha_inscripcion,
+                 i.estatus as estado_inscripcion,
+                 u.nombre as alumno_nombre,
+                 u.email as alumno_email,
+                 inst.nombre as instructor_nombre,
+                 (
+                     SELECT DATE(MAX(p.fecha_completado))
+                     FROM progreso p
+                     WHERE p.inscripcion_id = i.id
+                     AND p.completado = 1
+                 ) AS fecha_completado
           FROM cursos c
           INNER JOIN inscripciones i ON c.id = i.curso_id
           INNER JOIN usuarios u ON i.usuario_id = u.id
@@ -31,12 +41,13 @@ if (!$diploma) {
     die("Error: No estás inscrito en este curso o el curso no existe.");
 }
 
-//si el curso no está completado, lo marcamos como completado con la fecha de hoy
-if ($diploma['estado_inscripcion'] !== 'completado') {
-    $update = $db->prepare("UPDATE inscripciones SET estatus = 'completado', fecha_completado = NOW() WHERE usuario_id = :u AND curso_id = :c");
-    $update->execute([':u' => $usuario_id, ':c' => $curso_id]);
+//verificar que el curso realmente este completado
+if ($diploma['estado_inscripcion'] !== 'completado' || empty($diploma['fecha_completado'])) {
+    die("Error: Todavía no has completado todos los niveles de este curso.");
 }
-$fechaTerminacion = date('d \d\e F \d\e Y');
+
+//obtener la fecha real en l que termino
+$fechaTerminacion = date('d \d\e F \d\e Y', strtotime($diploma['fecha_completado']));
 
 $instructor = $diploma['instructor_nombre'] ?? 'SkillForge';
 ?>
@@ -54,7 +65,6 @@ $instructor = $diploma['instructor_nombre'] ?? 'SkillForge';
 </head>
 <body class="bg-light">
 
-    <!-- NAVBAR -->
     <nav class="navbar navbar-expand-lg navbar-dark shadow-sm d-print-none" style="background-color: #2c3e50;">
         <div class="container-fluid px-4">
             <a class="navbar-brand fw-bold text-white" href="index.php">
@@ -71,7 +81,7 @@ $instructor = $diploma['instructor_nombre'] ?? 'SkillForge';
         </div>
     </nav>
 
-    <!-- DIPLOMA -->
+    <!-- diploma -->
     <div class="container my-5">
         <div class="diploma mx-auto">
             <div class="diploma-borde">
@@ -102,7 +112,7 @@ $instructor = $diploma['instructor_nombre'] ?? 'SkillForge';
 
                 <div class="text-center my-4">
                     <p class="diploma-texto">Fecha de terminacion:</p>
-                    <p class="diploma-fecha"><?php echo date('d \d\e F \d\e Y'); ?></p>
+                    <p class="diploma-fecha"><?php echo htmlspecialchars($fechaTerminacion); ?></p>
                 </div>
 
                 <div class="row mt-5 pt-4">
